@@ -1,0 +1,60 @@
+/**
+ * @typedef {Object} counter
+ * @property {number} height
+ * @property {number} count
+ */
+
+/**
+ * @param {string} selector 
+ * @param {number} column_count 
+ */
+function masonry(selector, column_count) {
+    // height tracker
+    /** @type {counter[]} */
+    const columns = [];
+    for (let i = 0; i < column_count; ++i) {
+        columns[i] = {
+            height: 0,
+            count: 0
+        }
+    }
+
+    // get grid gap
+    const gap = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--gap"));
+
+    // get block width
+    /** @type {HTMLElement} */
+    const container = document.querySelector(selector);
+    const block_width = (container.getBoundingClientRect().width) / column_count;
+
+    // set parent position
+    container.style.position = "relative";
+    container.style.setProperty("--max_width", `${block_width - gap}px`);
+
+    // get items
+    /** @type {NodeListOf<HTMLElement>} */
+    const items = document.querySelectorAll(`${selector} > *`);
+    if (items.length === 0) {
+        return;
+    }
+    for (const ele of items) {
+        // get shortest column
+        let min_height = columns[0].height,
+            min_column = 0;
+        for (let col = 1; col < column_count; ++col) {
+            if (columns[col].height < min_height) {
+                min_height = columns[col].height;
+                min_column = col;
+            }
+        }
+        // assign coords
+        ele.style.top = `${Math.round(min_height + columns[min_column].count * gap)}px`;
+        ele.style.left = `${Math.round(min_column * block_width)}px`;
+        columns[min_column].height += ele.getBoundingClientRect().height;
+        columns[min_column].count++;
+    }
+    // add gap at the bottom of the container
+    container.style.height = `${Math.max(...columns.map(x => x.height + x.count * gap)) + gap}px`;
+}
+
+export { masonry };

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+    <head>
+        <meta charset="UTF-8">
+        <title>Portal</title>
+        <link rel="icon" type="image/x-icon" href="./favicon.ico">
+
+
+        <!-- library -->
+
+        <!-- javascript -->
+        <script type="module" src="main.js"></script>
+
+        <!-- style -->
+        <link rel="stylesheet" href="style.css">
+        <link rel="stylesheet" href="icon.css">
+
+        <!-- font -->
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p&family=M+PLUS+2:wght@100..900&display=swap" rel="stylesheet">
+    </head>
+    <body>
+        <div id="masonry" data-column></div>
+        <div id="setting" class="hidden"></div>
+        <div id="backdrop" class="hidden"></div>
+        <div id="manage" class="popup hidden">
+            <div>Manager</div>
+            <div id="manage_adder">
+                <div id="manager_add_folder">
+                    <div class="button_icon"></div>
+                    <div class="button_text">Add Folder</div>
+                </div>
+                <div id="manager_add_item">
+                    <div class="button_icon"></div>
+                    <div class="button_text">Add Item</div>
+                </div>
+            </div>
+            <div id="manage_main" data-selected="root" class="manage_item" data-uuid="root"></div>
+        </div>
+        <div id="editor" class="popup hidden">
+            <div>Editor</div>
+            <div class="editor_component" data-type="display">
+                <span>Display</span>
+                <input type="text" placeholder="e.g.: Bob's blog">
+            </div>
+            <div class="editor_component _not_folder" data-type="url">
+                <span>Link</span>
+                <input type="text" placeholder="e.g.: https://www.example.com">
+            </div>
+            <div class="editor_component _not_item _optional" data-type="desc">
+                <span>Description</span>
+                <textarea placeholder="e.g.: "></textarea>
+            </div>
+            <div class="editor_component _optional" data-type="tag">
+                <span>Tags</span>
+                <div id="editor_tags">
+                    <div id="editor_tags_display"></div>
+                    <div id="editor_tags_control">
+                        <div id="editor_tags_control_exist">Add existing</div>
+                        <input id="editor_tags_editor_new" type="text" placeholder="Type to add new...">
+                        <div id="etce_container" class="hidden">
+                            <div class="backdrop"></div>
+                            <div id="etce_ddl"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="editor_component _not_item" data-type="display">
+                <span>Display</span>
+                <div id="editor_display_method" class="radio_container" data-count="2">
+                    <div class="radio_option _selected" data-value="list">
+                        <div class="icon"></div>
+                        <div>List</div>
+                    </div>
+                    <div class="radio_option" data-value="array">
+                        <div class="icon"></div>
+                        <div>Array</div>
+                    </div>
+                </div>
+            </div>
+            <div class="editor_component _not_folder" data-type="icon">
+                <span>Icon</span>
+                <div id="editor_icon_container">
+                    <div id="editor_icon_fetch" class="button">Fetch Latest</div>
+                    <div id="editor_icon_upload" class="button disabled">Upload Custom</div>
+                    <div id="editor_icon_preview"></div>
+                </div>
+            </div>
+        </div>
+    </body>
+</html>

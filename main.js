@@ -1,0 +1,716 @@
+import { get, set, del } from 'https://cdn.jsdelivr.net/npm/idb-keyval@6/+esm';
+import { masonry } from './masonry.js';
+
+//#region polyfill
+
+//#endregion polyfill
+
+//#region typedef
+
+/**
+ * @typedef {Object} leaf
+ * @property {string} name
+ * - Display name
+ * @property {string} url
+ * - target URL, have special case (setting)
+ * @property {string[]} tag
+ * - Optional tags for filtering
+ * @property {string} uuid
+ * - item UUID
+ */
+
+/**
+ * @typedef {Object} branch
+ * @property {string} name
+ * - Display name
+ * @property {string[]} tag
+ * - Optional tags for filtering
+ * @property {string} note
+ * - Optional description
+ * @property {string} uuid
+ * - item UUID
+ * @property {"list" | "array"} display
+ * - list: vertical, with icons and names
+ * - array: horizontal, with icons only
+ * @property {(branch | leaf)[]} child
+ */
+
+//#endregion typedef
+
+//#region variable
+
+// idb
+const key_masonry_col = "__portal_column";
+const key_tree = "__portal_tree";
+
+// tags
+const new_item_tag = "  new";
+const system_tag_prefix = "  ";
+const max_tag_count = 6;
+
+let link_target = "_blank";
+
+/** @type { {branch: branch, leaf: leaf} } */
+const _prototype = {
+    branch: {
+        name: "New Folder",
+        tag: [new_item_tag],
+        note: "",
+        uuid: null,
+        display: "list",
+        child: []
+    },
+    leaf: {
+        name: "New Item",
+        url: "",
+        tag: [new_item_tag],
+        uuid: null
+    }
+}
+
+/** @type {branch[]} */
+let tree = await get(key_tree) ?? [];
+
+//#endregion variable
+
+window.onload = async () => {
+    // read existing tree
+    /** @type {branch[] | undefined} */
+    const _tree = await get(key_tree);
+    if (_tree) {
+        tree = _tree;
+    }
+    render_portal();
+}
+
+window.onresize = render_portal;
+
+//#region utility
+
+/**
+ * fetch the url's favicon and return as blob
+ * @param {string} url 
+ * @returns {Promise<Blob>}
+ */
+async function url_to_blob(url) {
+    // escape url
+    const escaped = encodeURIComponent(url);
+
+    // fetch favicon url
+    const url_res = await fetch(`https://faviconapi.com/api/v1/favicon?url=${escaped}`);
+    if (!url_res.ok) {
+        throw new Error(`faviconapi - ${url_res.status}`);
+    }
+    const data = await url_res.json();
+
+    // fetch icon blob
+    const icon_res = await fetch(data.url);
+    if (!icon_res.ok) {
+        throw new Error(`iconblob - ${icon_res.status}`);
+    }
+    return await icon_res.blob();
+}
+
+/**
+ * something close to jQuery $(document).on()
+ * @param {string} event 
+ * @param {string} selector 
+ * @param {(node: Element, event: Event) => void} func 
+ */
+function doc_on(event, selector, func) {
+    document.addEventListener(event, e => {
+        if (e.target instanceof Element) {
+            const target = e.target.closest(selector);
+            if (target) {
+                func(target, e);
+            }
+        }
+    })
+}
+
+/**
+ * get, set and delete local storage item
+ * @param {string} key 
+ * @param {any} val 
+ * @returns {string | void}
+ */
+function ls(key, val = null) {
+    switch (val) {
+        case null: {
+            return localStorage.getItem(key);
+        }
+        case undefined: {
+            localStorage.removeItem(key);
+            break;
+        }
+        default: {
+            if (typeof val !== "string") {
+                val = val.toString();
+            }
+            localStorage.setItem(key, val);
+        }
+    }
+}
+
+/**
+ * @description Saves the current tree to indexDB.
+ */
+function commit_tree() {
+    set(key_tree, tree);
+}
+
+/**
+ * Return how nested the node given is.
+ * @param {branch} node 
+ * @returns {number}
+ */
+function get_depth_as_parent(node) {
+    const branches = node.child.filter(child => child?.child);
+    return branches?.length ? 1 + Math.max(...branches.map(get_depth_as_parent)) : 1;
+}
+
+/**
+ * Return the depth from root to the given node.
+ * @param {string} uuid 
+ * @returns {number}
+ */
+function get_depth_as_node(uuid) {
+    /**
+     * @param {(branch | leaf)[]} nodes 
+     * @returns {number | undefined}
+     */
+    function _(nodes) {
+        for (const node of nodes) {
+            if (node.uuid === uuid) {
+                return 0;
+            }
+            if (typeof node?.url === "string") {
+                continue;
+            }
+            const result = _(node.child);
+            if (typeof result === "number") {
+                return result + 1;
+            }
+        }
+    }
+    return _(tree);
+}
+
+/**
+ * Recursively find the requested UUID in tree.
+ * @param {string} uuid - the UUID querying.
+ * @param {(branch | leaf)[]} nodes - where the search starts.
+ * @returns {branch | leaf | undefined}
+ */
+function get_node_by_uuid(uuid, nodes = tree) {
+    for (const _c of nodes) {
+        if (_c.uuid === uuid) {
+            return _c;
+        }
+        if (typeof _c?.url === "string") {
+            continue;
+        }
+        const result = get_node_by_uuid(uuid, _c.child);
+        if (result) {
+            return result;
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Get all unique tags in the entire tree.  
+ * Note that tags starting with `  ` are system tags and not included.
+ * @returns {string[]}
+ */
+function get_all_tags() {
+    /**
+     * @param {(branch | leaf)[]} nodes 
+     * @returns {string[]}
+     */
+    function drill(nodes) {
+        let cur = [];
+        for (const node of nodes) {
+            cur = [...cur, ...node.tag, ...drill(node?.child ?? [])];
+        }
+        return cur;
+    }
+    return [...new Set(drill(tree))].filter(t => !t.startsWith(system_tag_prefix));
+}
+
+// Source - https://stackoverflow.com/a/6234804
+// Posted by bjornd, modified by community. See post 'Timeline' for change history
+// Retrieved 2026-12-01, License - CC BY-SA 4.0
+
+/**
+ * @param {string} unsafe 
+ * @returns {string}
+ */
+const escape_html = unsafe => {
+    return unsafe
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+};
+
+
+//#endregion utility
+
+async function render_portal() {
+    // add setting display as the first item
+    /** @type {branch[]} */
+    const render_tree = [
+        {
+            name: "",
+            note: "",
+            display: "list",
+            uuid: "_base",
+            child: [
+                {
+                    name: "Setting",
+                    url: "::setting",
+                    uuid: "icon::setting"
+                },
+                {
+                    name: "Manage",
+                    url: "::manage",
+                    uuid: "icon::edit"
+                },
+                {
+                    name: "test",
+                    note: "note",
+                    display: "array",
+                    child: [
+                        {
+                            name: "Google",
+                            url: "https://www.google.com",
+                            uuid: "icon::default"
+                        },
+                        {
+                            name: "YouTube",
+                            url: "https://www.youtube.com",
+                            uuid: "icon::default"
+                        }
+                    ]
+                }
+            ]
+        }
+    ].concat(tree);
+
+    // calculate column when needed
+    /** @type {number | undefined} */
+    let columns = await get(key_masonry_col);
+    if (columns === undefined) {
+        // either no property (undefined) or not set (empty string)
+        const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
+        const vh = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0);
+        // yes, magic number
+        columns = Math.ceil((vw / vh) * 1.8);
+    }
+
+    let block_id_issuer = 0;
+    /** @type {string[]} */
+    const using_blobs = [];
+
+    /**
+     * @param {branch} block
+     * @param {number} remain_depth
+     * @param {number} cur_depth
+     * @returns {Promise<string>}
+     */
+    async function drill_branch(block, remain_depth, cur_depth = 0) {
+        const use_list = (remain_depth > 0 || block.child.some(x => x?.child)) && block.display === "list";
+        let _new_html = 
+        `<div class="masonry_block" data-block_id="${block_id_issuer++}" style="--remain-depth: ${remain_depth}; --cur-depth: ${cur_depth};">
+            ${block.name ? `<div class="masonry_title">${block.name}</div>` : ""}
+            ${block.note ? `<div class="masonry_note">${block.note}</div>` : ""}
+            <div class="masonry_list ${use_list ? "_list" : "_array"}">`;
+        for (const child of block.child) {
+            if (child?.url) {
+                // is leaf
+                _new_html += await drill_leaf(child, use_list);
+            } else {
+                // is branch
+                _new_html += await drill_branch(child, remain_depth - 1, cur_depth + 1);
+            }
+        }
+        _new_html += 
+           `</div>
+        </div>`;
+        return _new_html;
+    }
+
+    /**
+     * @param {leaf} block 
+     * @param {boolean} show_name
+     * @returns {Promise<string>}
+     */
+    async function drill_leaf(block, show_name) {
+        /** @type {string} */
+        let icon_html;
+        // process custom icon class
+        if (block.uuid.startsWith("icon::")) {
+            const icon_name = block.uuid.replace("icon::", "");
+            icon_html = `<div class="icon _custom" style="--icon: var(--icon-${icon_name})"></div>`;
+        } else {
+            // use indecDB blob for normal case
+            /** @type { Blob | undefined } */
+            const blob = await get(block.uuid);
+            if (blob === undefined || !(Blob instanceof Blob) || !blob.size) {
+                console.warn(`Icon for \`${block.name}\`, key: \`${block.uuid}\` not found. Fallback to default.`);
+                icon_html = `<div class="icon _custom" style="--icon: var(--icon-default)"></div>`;
+            } else {
+                const url = URL.createObjectURL(blob);
+                using_blobs.push(url);
+                icon_html = `<image class="icon" src="${url}"></image>`;
+            }
+        }
+
+        return (
+        `<div class="masonry_link" data-block_id="${block_id_issuer++}">
+            <a href="${block.url}" target="${link_target}">
+                ${icon_html}
+                ${show_name ? `<span>${block.name}</span>` : ""}
+            </a>
+        </div>`);
+    }
+
+    let new_html = ``;
+    for (const block of render_tree) {
+        const depth = get_depth_as_parent(block);
+        new_html += await drill_branch(block, depth);
+    }
+    document.querySelector("#masonry").innerHTML = new_html;
+
+    setTimeout(masonry("#masonry", columns), 10);
+
+    // revoke blob URLs
+    setTimeout(() => {
+        using_blobs.forEach(x => URL.revokeObjectURL(x));
+    }, 100)
+}
+
+doc_on("click", "a", 
+    /**
+     * @param {HTMLAnchorElement} ele 
+     * @param {Event} e 
+     */
+    function(ele, e) {
+        const pathname = new URL(ele.href).pathname;
+        if (!pathname.startsWith("/::")) {
+            return;
+        }
+        e.preventDefault();
+        document.querySelector(`#${pathname.replace("/::", "")}`).classList.remove("hidden");
+    }
+);
+
+function manager_update_selected() {
+    /** @type {string} 
+     * @description the UUID of the selected item/folder */
+    const current_selected_uuid = document.querySelector("#manage_main").dataset.selected;
+
+    // reset disable state
+    document.querySelectorAll(`#manage_adder > div`).forEach(_ => _.classList.remove("disabled"));
+
+    // deal with root
+    if (current_selected_uuid === "root") {
+        document.querySelector(`#manager_add_item`).classList.add("disabled");
+        return;
+    }
+
+    const node = get_node_by_uuid(current_selected_uuid);
+    if (!node) {
+        console.warn(`node not found, uuid: ${current_selected_uuid}`);
+        return;
+    }
+
+    // add folder / add iem available checker
+    // 1. disable both if an item is being selected
+    if (typeof node?.url === "string") {
+        // has .url => has to be leaf
+        document.querySelectorAll(`#manage_adder > div`).forEach(_ => _.classList.add("disabled"));
+    }
+    // 2. no more nesting when stack limit reached
+    if (get_depth_as_node(current_selected_uuid) > 3) {
+        document.querySelector(`#manager_add_folder`).classList.add("disabled");
+    }
+    // 3. refuse to add a new {type} when theres an unmodiflied one there
+    if (node?.child) {
+        if (node.child.filter(c => c?.child && c.tag.some(t => t === new_item_tag)).length) {
+            document.querySelector(`#manager_add_folder`).classList.add("disabled");
+        }
+        if (node.child.filter(c => !(c?.child) && c.tag.some(t => t === new_item_tag)).length) {
+            document.querySelector(`#manager_add_item`).classList.add("disabled");
+        }
+    }
+}
+
+function render_manager() {
+    /** @type {string} 
+     * @description the UUID of the selected item/folder */
+    const current_selected_uuid = document.querySelector("#manage_main").dataset.selected;
+
+    /**
+     * This helper recuresively renders the folder tree.
+     * @param {(branch | leaf)[]} nodes - nodes to be added
+     * @param {number} depth - how much indentation is needed
+     */
+    function _drill(nodes, depth = 0) {
+        let _new_html = "";
+        for (const node of nodes) {
+            const _class = node.uuid === current_selected_uuid ? `class="_selected"` : "";
+            _new_html += `<div ${_class} style="--depth: ${depth};" data-uuid="${node.uuid}">${node.name}</div>`;
+
+            if (node?.child) {
+                _new_html += _drill(node.child, depth + 1);
+            }
+        }
+        return _new_html;
+    }
+
+    manager_update_selected();
+    document.querySelectorAll(`#manage_main > ._selected`).forEach(_ => _.classList.remove("_selected"));
+    // include root into rendering
+    document.querySelector(`#manage_main`).innerHTML = _drill([
+        {
+            name: "root",
+            uuid: "root",
+            child: tree
+        }
+    ]);
+    
+}
+
+/**
+ * Add a new item to the current selected folder
+ * @param {"branch" | "leaf"} type 
+ */
+function manager_add(type) {
+    /** @type {string} 
+     * @description the UUID of the selected item/folder */
+    const current_selected_uuid = document.querySelector("#manage_main").dataset.selected;
+    
+    const node = structuredClone(_prototype[type]);
+    node.uuid = crypto.randomUUID();
+
+    if (current_selected_uuid === "root") {
+        tree.push(node);
+    } else {
+        /** @type {branch | undefined} */
+        const selected_ref = get_node_by_uuid(current_selected_uuid);
+        if (!selected_ref || selected_ref?.child === undefined) {
+            // should not happen, but if the current block is not a folder
+            manager_update_selected();
+            return;
+        }
+        selected_ref.child.push(node);
+        selected_ref.tag = selected_ref.tag.filter(tag => tag !== new_item_tag);
+    }
+
+    // TODO: make this behind a setting
+    // move focus to the newly added node
+    document.querySelector("#manage_main").dataset.selected = node.uuid;
+    render_editor(node.uuid);
+    render_manager();
+}
+
+doc_on("click", `#manager_add_folder:not(.disabled)`, () => manager_add("branch"));
+doc_on("click", `#manager_add_item:not(.disabled)`, () => manager_add("leaf"));
+
+doc_on("click", `#manage_main > :not(._selected)`, (node) => {
+    document.querySelector("#manage_main").dataset.selected = node.dataset.uuid;
+    render_editor(node.dataset.uuid);
+    render_manager();
+});
+
+/**
+ * @param {string?} uuid 
+ * @returns 
+ */
+function render_editor(uuid = undefined) {
+    if (uuid === undefined) {
+        uuid = document.querySelector("#manage_main").dataset.selected;
+    }
+    document.querySelector(`#editor`).classList.toggle("hidden", uuid === "root")
+    if (uuid === "root") {
+        // hide it idk
+        return;
+    }
+    const node = get_node_by_uuid(uuid);
+    if (!node) {
+        console.warn(`failed to load node. uuid: ${uuid}`);
+        return;
+    }
+    const type = node?.child ? "folder" : "item";
+    document.querySelectorAll(".editor_component").forEach(_ => _.classList.remove("hidden"));
+    document.querySelectorAll(`.editor_component._not_${type}`).forEach(_ => _.classList.add("hidden"));
+
+    // load current values
+    // common
+    document.querySelector(`.editor_component[data-type="display"] > input`).value = node.name;
+    // tags
+    update_tag_list(uuid);
+    // exclusive
+    if (type === "folder") {
+        document.querySelector(`.editor_component[data-type="desc"] > textarea`).value = node.note;
+        document.querySelectorAll(`#editor_display_method > .radio_option`).forEach(_ => _.classList.remove("selected"));
+        document.querySelector(`#editor_display_method > .radio_option[data-value="${node.display}"]`).classList.add("selected");
+    } else { // type === "item"
+        document.querySelector(`.editor_component[data-type="url"] > input`).value = node.url;
+        // TODO: load icon from index DB
+    }
+}
+
+/**
+ * @param {string?} uuid 
+ */
+function update_tag_list(uuid = undefined) {
+    if (uuid === undefined) {
+        uuid = document.querySelector("#manage_main").dataset.selected;
+    }
+    const tags = get_node_by_uuid(uuid).tag.filter(t => !t.startsWith(system_tag_prefix));
+    const unused_tags = get_all_tags().filter(t => !tags.includes(t));
+    
+    // display existing tags
+    let new_html = "";
+    for (const tag of tags.map(t => escape_html(t))) {
+        new_html += 
+            `<div class="tag_item">` + 
+                `<span>${tag}</span>` +
+                `<div class="tag_remove" data-value="${tag}"></div>` +
+            `</div>`;
+    }
+    document.querySelector(`#editor_tags_display`).innerHTML = new_html;
+
+    // disable add new tags when theres already too much
+    const input_node = document.querySelector(`#editor_tags_editor_new`);
+    const maxed = tags.length >= max_tag_count;
+    input_node.placeholder = maxed ? "Tag count maxed" : "Type to add new...";
+    input_node.classList.toggle("disabled", maxed);
+    input_node.disabled = maxed;
+
+    // update available "add existing"
+    // disable if nothing to add
+    if (unused_tags.length === 0) {
+        document.querySelector(`#editor_tags_control_exist`).classList.add("disabled");
+        return;
+    }
+    new_html = "";
+    for (const tag of unused_tags) {
+        new_html += `<div class="add_tag_item" data-value="${tag}">${tag}</div>`;
+    }
+    document.querySelector(`#etce_ddl`).innerHTML = new_html;
+}
+
+doc_on("click", `.tag_remove`,
+    function(ele) {
+        const tag = ele.dataset.value;
+        const uuid = document.querySelector("#manage_main").dataset.selected;
+        const node = get_node_by_uuid(uuid);
+        node.tag = node.tag.filter(t => t !== tag);
+        update_tag_list(uuid);
+        commit_tree();
+    }
+)
+doc_on("click", `#editor_tags_control_exist:not(.disabled)`, _ => document.querySelector(`#etce_container`).classList.remove("hidden"));
+doc_on("click", `#etce_container > .backdrop`, _ => document.querySelector(`#etce_container`).classList.add("hidden"))
+doc_on("click", `.add_tag_item`,
+    function(node) {
+        // close menu
+        document.querySelector(`#etce_container > .backdrop`).dispatchEvent("click");
+        // add item
+        const uuid = document.querySelector("#manage_main").dataset.selected;
+        get_node_by_uuid(uuid).tag.push(node.dataset.value);
+        // update display
+        update_tag_list(uuid);
+        commit_tree();
+    }
+)
+
+document.addEventListener("keydown", 
+    function(e) {
+        if (e.key !== "Enter" || e.isComposing) {
+            return;
+        }
+        const ele = document.activeElement;
+        // note: input has to be all caps.
+        if (ele.tagName === "INPUT" && ele.type === "text") {
+            ele.blur();
+        }
+    }
+)
+
+doc_on("focusout", `.editor_component[data-type="display"] > input`,
+    function(input_node) {
+        const val = input_node.value;
+        if (val.length === 0) {
+            alert("Display name cannot be empty.");
+            return;
+        }
+        const node = get_node_by_uuid(document.querySelector("#manage_main").dataset.selected);
+        if (node) {
+            node.name = val;
+            node.tag = node.tag.filter(t => t !== new_item_tag);
+            render_manager();
+            commit_tree();
+        }
+    }
+)
+
+doc_on("focusout", `.editor_component[data-type="url"] > input`,
+    function(input_node) {
+        const node = get_node_by_uuid(document.querySelector("#manage_main").dataset.selected);
+        if (node) {
+            node.url = input_node.value;
+            node.tag = node.tag.filter(t => t !== new_item_tag);
+            // no need to render
+            commit_tree();
+        }
+    }
+)
+
+doc_on("focusout", `.editor_component[data-type="desc"] > input`,
+    function(textarea_node) {
+        const node = get_node_by_uuid(document.querySelector("#manage_main").dataset.selected);
+        if (node) {
+            node.note = textarea_node.value;
+            node.tag = node.tag.filter(t => t !== new_item_tag);
+            // no need to render
+            commit_tree();
+        }
+    }
+)
+
+// i was like going to dry that but theres only 3, so i guess its fine...?
+
+doc_on("focusout", `#editor_tags_editor_new:not(.disabled)`,
+    function(input_node) {
+        const uuid = document.querySelector("#manage_main").dataset.selected;
+        const node = get_node_by_uuid(uuid);
+        if (node) {
+            const new_tag = input_node.value.trim();
+            // clear input
+            input_node.value = "";
+            // tag name max length
+            if (new_tag.length > 15) {
+                alert("Tag name too long!\n(max 15 characters)");
+                input_node.focus();
+                return;
+            }
+            // check for empty and repeated
+            if (new_tag.length > 0 && !node.tag.some(t => t === new_tag)) {
+                node.tag.push(new_tag);
+                node.tag = node.tag.filter(t => t !== new_item_tag);
+                commit_tree();  
+                update_tag_list(uuid);
+            }
+        }
+    }
+)
+
+
+
+render_manager();
