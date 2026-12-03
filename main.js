@@ -303,8 +303,13 @@ function delete_node(uuid) {
     return the_delete_part(the_finding_part(tree));
 }
 
+/** @type {Set<string>} */
 const using_object_url = new Set();
-
+/**
+ * Gets a node's icon as ready-to-use HTML string.
+ * @param {leaf} node 
+ * @returns {string}
+ */
 async function get_icon_by_node(node) {
     // use indecDB blob for normal case
     /** @type { Blob | undefined } */
@@ -319,6 +324,9 @@ async function get_icon_by_node(node) {
     }
 }
 
+/**
+ * Revoke used image URLs after adding to DOM
+ */
 function clear_object_url() {
     using_object_url.forEach(url => URL.revokeObjectURL(url));
     using_object_url.clear();
@@ -440,8 +448,19 @@ doc_on("click", "a",
             return;
         }
         e.preventDefault();
-        document.querySelector(`#${pathname.replace("/::", "")}`).classList.remove("hidden");
+        const comp_name = pathname.replace("/::", "");
+        document.querySelector(`#${comp_name}`).classList.remove("hidden");
         document.querySelector("#backdrop").classList.remove("hidden");
+        switch (comp_name) {
+            case "manage": {
+                // open editor when the selected item is not root
+                const uuid = document.querySelector("#manage_main").dataset.selected;
+                if (uuid !== "root") {
+                    render_editor(uuid);
+                }
+                break;
+            }
+        }
     }
 );
 
@@ -818,6 +837,8 @@ doc_on("click", "#delete", function() {
 
     if (delete_node(uuid)) {
         commit_tree();
+        // select root so theres something selected and it hides the editor
+        document.querySelector(`#manage_main > [data-uuid="root"]`).click();
         render_manager();
         child_uuids.forEach(u => del(`${key_icon_prefix}${u}`));
     }
