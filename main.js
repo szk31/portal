@@ -71,6 +71,9 @@ const _prototype = {
 /** @type {branch[]} */
 let tree = await get(key_tree) ?? [];
 
+// future configs
+const do_array_tooltip = true;
+
 //#endregion variable
 
 window.onload = async () => {
@@ -255,6 +258,59 @@ const escape_html = unsafe => {
         .replaceAll("'", "&#039;");
 };
 
+/**
+ * Return if the node is appicatable for array display.
+ * @param {branch} node 
+ * @returns {boolean}
+ */
+function check_display_method(node) {
+    if (typeof node?.url === "string") {
+        return false;
+    }
+    for (const child of node.child) {
+        if (typeof child?.url !== "string") {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * Delete a node with a given uuid
+ * @param {string} uuid - the uuid of the node you want to delete. 
+ * @returns {boolean} if deleted successfully
+ */
+function delete_node(uuid) {
+    /**
+     * @param {(branch | leaf)[]} nodes - the direct parent array of the node with the uuid
+     */
+    function the_delete_part(nodes) {
+        const index = nodes.findIndex(n => n.uuid === uuid);
+        if (index === -1) {
+            return false;
+        }
+        return nodes.splice(index, 1).length === 1;
+    }
+
+    /**
+     * @param {(branch | leaf)[]} nodes 
+     */
+    function the_finding_part(nodes) {
+        for (const child of nodes) {
+            if (child.uuid === uuid) {
+                return nodes;
+            }
+            if (typeof child?.url !== "string") {
+                const result = the_finding_part(child.child);
+                if (result) {
+                    return result;
+                }
+            }
+        }
+    }
+
+    return the_delete_part(the_finding_part(tree));
+}
 
 //#endregion utility
 
@@ -310,25 +366,25 @@ async function render_portal() {
         columns = Math.ceil((vw / vh) * 1.8);
     }
 
-    let block_id_issuer = 0;
+    let node_id_issuer = 0;
     /** @type {string[]} */
     const using_blobs = [];
 
     /**
-     * @param {branch} block
+     * @param {branch} node
      * @param {number} remain_depth
      * @param {number} cur_depth
      * @returns {Promise<string>}
      */
-    async function drill_branch(block, remain_depth, cur_depth = 0) {
-        const use_list = (remain_depth > 0 || block.child.some(x => x?.child)) && block.display === "list";
+    async function drill_branch(node, remain_depth, cur_depth = 0) {
+        const use_list = node.display === "list";
         let _new_html = 
-        `<div class="masonry_block" data-block_id="${block_id_issuer++}" style="--remain-depth: ${remain_depth}; --cur-depth: ${cur_depth};">
-            ${block.name ? `<div class="masonry_title">${block.name}</div>` : ""}
-            ${block.note ? `<div class="masonry_note">${block.note}</div>` : ""}
+        `<div class="masonry_block" data-block_id="${node_id_issuer++}" style="--remain-depth: ${remain_depth}; --cur-depth: ${cur_depth};">
+            ${node.name ? `<div class="masonry_title">${node.name}</div>` : ""}
+            ${node.note ? `<div class="masonry_note">${node.note}</div>` : ""}
             <div class="masonry_list ${use_list ? "_list" : "_array"}">`;
-        for (const child of block.child) {
-            if (child?.url) {
+        for (const child of node.child) {
+            if (typeof child?.url === "string") {
                 // is leaf
                 _new_html += await drill_leaf(child, use_list);
             } else {
@@ -343,23 +399,23 @@ async function render_portal() {
     }
 
     /**
-     * @param {leaf} block 
+     * @param {leaf} node 
      * @param {boolean} show_name
      * @returns {Promise<string>}
      */
-    async function drill_leaf(block, show_name) {
+    async function drill_leaf(node, show_name) {
         /** @type {string} */
         let icon_html;
         // process custom icon class
-        if (block.uuid.startsWith("icon::")) {
-            const icon_name = block.uuid.replace("icon::", "");
+        if (node.uuid.startsWith("icon::")) {
+            const icon_name = node.uuid.replace("icon::", "");
             icon_html = `<div class="icon _custom" style="--icon: var(--icon-${icon_name})"></div>`;
         } else {
             // use indecDB blob for normal case
             /** @type { Blob | undefined } */
-            const blob = await get(block.uuid);
+            const blob = await get(node.uuid);
             if (blob === undefined || !(Blob instanceof Blob) || !blob.size) {
-                console.warn(`Icon for \`${block.name}\`, key: \`${block.uuid}\` not found. Fallback to default.`);
+                console.warn(`Icon for \`${node.name}\`, key: \`${node.uuid}\` not found. Fallback to default.`);
                 icon_html = `<div class="icon _custom" style="--icon: var(--icon-default)"></div>`;
             } else {
                 const url = URL.createObjectURL(blob);
@@ -369,10 +425,10 @@ async function render_portal() {
         }
 
         return (
-        `<div class="masonry_link" data-block_id="${block_id_issuer++}">
-            <a href="${block.url}" target="${link_target}">
+        `<div class="masonry_link" data-block_id="${node_id_issuer++}"${show_name || !do_array_tooltip ? "" : `data-name="${node.name}"`}>
+            <a href="${node.url}" target="${link_target}">
                 ${icon_html}
-                ${show_name ? `<span>${block.name}</span>` : ""}
+                ${show_name ? `<span>${node.name}</span>` : ""}
             </a>
         </div>`);
     }
@@ -389,7 +445,7 @@ async function render_portal() {
     // revoke blob URLs
     setTimeout(() => {
         using_blobs.forEach(x => URL.revokeObjectURL(x));
-    }, 100)
+    }, 100);
 }
 
 doc_on("click", "a", 
@@ -404,6 +460,7 @@ doc_on("click", "a",
         }
         e.preventDefault();
         document.querySelector(`#${pathname.replace("/::", "")}`).classList.remove("hidden");
+        document.querySelector("#backdrop").classList.remove("hidden");
     }
 );
 
@@ -481,8 +538,13 @@ function render_manager() {
             child: tree
         }
     ]);
-    
 }
+
+doc_on("click", "#backdrop", function() {
+    render_portal();
+    document.querySelectorAll(`#manage, #editor, #setting`).forEach(n => n.classList.add("hidden"));
+    document.querySelector("#backdrop").classList.add("hidden");
+});
 
 /**
  * Add a new item to the current selected folder
@@ -508,10 +570,14 @@ function manager_add(type) {
         }
         selected_ref.child.push(node);
         selected_ref.tag = selected_ref.tag.filter(tag => tag !== new_item_tag);
+        if (type === "branch") {
+            // force it to be list.
+            selected_ref.display = "list";
+        }
     }
 
-    // TODO: make this behind a setting
     // move focus to the newly added node
+    // TODO: make this behind a setting
     document.querySelector("#manage_main").dataset.selected = node.uuid;
     render_editor(node.uuid);
     render_manager();
@@ -558,6 +624,7 @@ function render_editor(uuid = undefined) {
         document.querySelector(`.editor_component[data-type="desc"] > textarea`).value = node.note;
         document.querySelectorAll(`#editor_display_method > .radio_option`).forEach(_ => _.classList.remove("selected"));
         document.querySelector(`#editor_display_method > .radio_option[data-value="${node.display}"]`).classList.add("selected");
+        document.querySelector(`#editor_display_method > .radio_option[data-value="array"]`).classList.toggle("disabled", !check_display_method(node));
     } else { // type === "item"
         document.querySelector(`.editor_component[data-type="url"] > input`).value = node.url;
         // TODO: load icon from index DB
@@ -594,41 +661,38 @@ function update_tag_list(uuid = undefined) {
 
     // update available "add existing"
     // disable if nothing to add
-    if (unused_tags.length === 0) {
-        document.querySelector(`#editor_tags_control_exist`).classList.add("disabled");
+    const nothing_to_add = unused_tags.length === 0;
+    document.querySelector(`#editor_tags_control_exist`).classList.toggle("disabled", nothing_to_add);
+    if (nothing_to_add) {
         return;
     }
     new_html = "";
-    for (const tag of unused_tags) {
+    for (const tag of unused_tags.map(t => escape_html(t))) {
         new_html += `<div class="add_tag_item" data-value="${tag}">${tag}</div>`;
     }
     document.querySelector(`#etce_ddl`).innerHTML = new_html;
 }
 
-doc_on("click", `.tag_remove`,
-    function(ele) {
-        const tag = ele.dataset.value;
-        const uuid = document.querySelector("#manage_main").dataset.selected;
-        const node = get_node_by_uuid(uuid);
-        node.tag = node.tag.filter(t => t !== tag);
-        update_tag_list(uuid);
-        commit_tree();
-    }
-)
+doc_on("click", `.tag_remove`,     function(ele) {
+    const tag = ele.dataset.value;
+    const uuid = document.querySelector("#manage_main").dataset.selected;
+    const node = get_node_by_uuid(uuid);
+    node.tag = node.tag.filter(t => t !== tag);
+    update_tag_list(uuid);
+    commit_tree();
+});
 doc_on("click", `#editor_tags_control_exist:not(.disabled)`, _ => document.querySelector(`#etce_container`).classList.remove("hidden"));
-doc_on("click", `#etce_container > .backdrop`, _ => document.querySelector(`#etce_container`).classList.add("hidden"))
-doc_on("click", `.add_tag_item`,
-    function(node) {
-        // close menu
-        document.querySelector(`#etce_container > .backdrop`).dispatchEvent("click");
-        // add item
-        const uuid = document.querySelector("#manage_main").dataset.selected;
-        get_node_by_uuid(uuid).tag.push(node.dataset.value);
-        // update display
-        update_tag_list(uuid);
-        commit_tree();
-    }
-)
+doc_on("click", `#etce_container > .backdrop`, _ => document.querySelector(`#etce_container`).classList.add("hidden"));
+doc_on("click", `.add_tag_item`, function(node) {
+    // close menu
+    document.querySelector(`#etce_container > .backdrop`).click();
+    // add item
+    const uuid = document.querySelector("#manage_main").dataset.selected;
+    get_node_by_uuid(uuid).tag.push(node.dataset.value);
+    // update display
+    update_tag_list(uuid);
+    commit_tree();
+});
 
 document.addEventListener("keydown", 
     function(e) {
@@ -672,7 +736,7 @@ doc_on("focusout", `.editor_component[data-type="url"] > input`,
     }
 )
 
-doc_on("focusout", `.editor_component[data-type="desc"] > input`,
+doc_on("focusout", `.editor_component[data-type="desc"] > textarea`,
     function(textarea_node) {
         const node = get_node_by_uuid(document.querySelector("#manage_main").dataset.selected);
         if (node) {
@@ -711,6 +775,26 @@ doc_on("focusout", `#editor_tags_editor_new:not(.disabled)`,
     }
 )
 
+doc_on("click", `#editor_display_method > .radio_option:not(.selected):not(.disabled)`, function(radio_node) {
+    document.querySelectorAll(`#editor_display_method > .radio_option`).forEach(_ => _.classList.toggle("selected"));
+    const uuid = document.querySelector("#manage_main").dataset.selected;
+    const node = get_node_by_uuid(uuid);
+    node.display = radio_node.dataset.value;
+    node.tag = node.tag.filter(t => t !== new_item_tag);
+    commit_tree();
+});
 
+doc_on("click", "#delete", function() {
+    const uuid = document.querySelector("#manage_main").dataset.selected;
+    const node = get_node_by_uuid(uuid);
+    if (!window.confirm(`Are you sure to delete node "${node.name}"?`)) {
+        return;
+    }
+    if (delete_node(uuid)) {
+        commit_tree();
+        render_manager();
+    }
+});
 
+// init manager
 render_manager();

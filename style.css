@@ -5,6 +5,7 @@
     --back-colour: #2f2f2f;
     --accent: #c74f1f;
     --block-back-colour: #4f4f473f;
+    --warning: #df1f1f;
     --hover-mix: color-mix(in srgb, currentColor 20%, transparent 0%);
     --border-mix: color-mix(in srgb, currentColor 60%, transparent 0%);
     --indentation: 1.6rem;
@@ -76,25 +77,40 @@ textarea {
     border-radius: 0.5rem;
     display: flex;
     justify-content: center;
+
+    position: relative;
 }
 
-.radio_option._selected {
+.radio_option.selected {
     background: var(--text-colour);
     color: var(--back-colour);
     font-weight: 700;
 }
 
-.radio_option:not(._selected) {
-    opacity: 0.4;
-    cursor: pointer;
+.radio_option:not(.selected) {
+    color: color-mix(in srgb, currentColor 40%, transparent 0%);
     outline: 2px solid currentColor;
     outline-offset: -1px;
 }
 
-.radio_option:not(._selected):hover {
-    opacity: 0.4;
-    cursor: pointer;
+.radio_option:not(.selected):not(.disabled):hover {
     background-color: var(--hover-mix);
+    cursor: pointer;
+}
+
+.radio_option.disabled {
+    filter: unset;
+}
+
+.radio_option.disabled::after {
+    position: absolute;
+    top: calc(50% - 1.5px);
+    left: -2%;
+    height: 3px;
+    width: 105%;
+    background: var(--warning);
+    border-radius: 2px;
+    content: "";
 }
 
 /* #endregion utility */
@@ -119,14 +135,23 @@ textarea {
     border-radius: calc(var(--inblock-gap) * (var(--remain-depth) + 1));
 }
 
+.masonry_block:not(:last-child) {
+    margin-bottom: var(--inblock-gap);
+}
+
 .masonry_title {
-    margin-left: var(--inblock-gap);
+    margin-left: var(--gap);
     font-size: 150%;
     line-height: 120%;
 }
 
 .masonry_note {
-    margin-left: var(--gap);
+    margin: var(--inblock-gap);
+    padding-bottom: var(--inblock-gap);
+}
+
+.masonry_list:empty {
+    display: none;
 }
 
 .masonry_title + .masonry_list,
@@ -136,9 +161,27 @@ textarea {
 
 .masonry_list._array {
     display: flex;
+    flex-wrap: wrap;
 }
 
-.masonry_list._array > .masonry_link {
+.masonry_link[data-name] {
+    position: relative;
+}
+
+.masonry_link[data-name]:hover::after {
+    position: absolute;
+    bottom: 120%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+    padding: 0.3rem 0.6rem;
+    content: attr(data-name);
+    background: var(--back-colour);
+    outline: 3px solid var(--accent);
+    outline-offset: -1px;
+    border-radius: 0.4rem;
+    font-size: 108%;
+    font-weight: 700;
 }
 
 .masonry_link > a {
@@ -184,6 +227,15 @@ textarea {
 /* #endregion masonry*/
 
 /* #region manager */
+
+#backdrop {
+    position: absolute;
+    top: -100vh;
+    left: -100vw;
+    height: 300vh;
+    width: 300vw;
+    background: var(--block-back-colour);
+}
 
 #manage {
     position: absolute;
@@ -417,7 +469,7 @@ textarea {
 
 #editor_tags_control_exist,
 #editor_tags_editor_new {
-    width: 7.2rem;
+    width: max-content;
     margin: auto;
     padding: 0.4rem 0.6rem;
     background: var(--block-back-colour);
@@ -437,6 +489,45 @@ textarea {
 
 #etce_container {
     position: relative;
+}
+
+#etce_container > .backdrop {
+    position: absolute;
+    top: -100vw;
+    height: 300vw;
+    left: -100vw;
+    width: 300vw;
+    background: var(--block-back-colour);
+    z-index: 1;
+}
+
+#etce_ddl {
+    position: absolute;
+    z-index: 2;
+    max-width: 200%;
+    width: fit-content;
+
+    top: 0;
+    margin: 0.2rem;
+    background: var(--accent);
+    border-radius: 0.6rem;
+}
+
+.add_tag_item {
+    margin: 0.2rem;
+    border-radius: 0.4rem;
+    background: var(--back-colour);
+    padding: 0.4rem 0.6rem;
+    
+    line-height: 1.2rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.add_tag_item:hover {
+    background: color-mix(in srgb, currentColor 20%, var(--back-colour) 80%);
+    cursor: pointer;
 }
 
 .is_mobile:root #etce_container {
@@ -472,6 +563,7 @@ textarea {
 #editor_icon_container {
     display: grid;
     gap: 0 var(--gap);
+    width: min-content;
 }
 
 #editor_icon_fetch,
@@ -509,6 +601,30 @@ textarea {
     background: red;
     grid-area: 1 / 2 / 3 / 3;
     border-radius: 0.4rem;
+}
+
+
+#editor_bottom_bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    margin: 1.2rem;
+}
+
+#delete {
+    margin: 0.4rem;
+    padding: 0.6rem 0.8rem;
+    font-weight: 700;
+    font-size: 120%;
+    background: var(--warning);
+    border-radius: 0.4rem;
+    outline: 3px solid var(--accent);
+    outline-offset: -1px;
+}
+
+#delete:hover {
+    outline-color: currentColor;
+    cursor: pointer;
 }
 
 /* #endregion editor */
