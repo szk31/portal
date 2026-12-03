@@ -9,6 +9,7 @@
     --hover-mix: color-mix(in srgb, currentColor 20%, transparent 0%);
     --border-mix: color-mix(in srgb, currentColor 60%, transparent 0%);
     --indentation: 1.6rem;
+    --array-icon-size: 2.4rem;
     color-scheme: dark;
 }
 
@@ -26,6 +27,10 @@ html, body {
 body {
     position: relative;
     height: 100vh;
+}
+
+body:has(.popup:not(.hidden)) {
+    overflow: hidden;
 }
 
 input, textarea {
@@ -160,8 +165,11 @@ textarea {
 }
 
 .masonry_list._array {
-    display: flex;
-    flex-wrap: wrap;
+    padding: 0 var(--inblock-gap);
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--array-icon-size), 1fr));
+    justify-items: center;
+    gap: 0 var(--gap);
 }
 
 .masonry_link[data-name] {
@@ -197,10 +205,6 @@ textarea {
     margin-bottom: var(--inblock-gap);
 }
 
-.masonry_list._array > .masonry_link:not(:last-child) > a {
-    margin-right: var(--inblock-gap);
-}
-
 .masonry_link > a:hover {
     background: var(--hover-mix);
 }
@@ -208,6 +212,16 @@ textarea {
 .icon {
     height: 1.5rem;
     aspect-ratio: 1 / 1;
+    border-radius: 0.2rem;
+}
+
+.masonry_link[data-name] > a {
+    grid-template-columns: var(--array-icon-size);
+}
+
+.masonry_link[data-name] .icon {
+    margin: calc(0.5 * var(--inblock-gap));
+    height: calc(var(--array-icon-size) - var(--inblock-gap));
 }
 
 .icon._custom {
@@ -387,7 +401,23 @@ textarea {
     align-items: center;
     padding-right: 1.2rem;
     font-size: 108%;
+    width: fit-content;
+    height: fit-content;
+    margin: auto 0;
+
+    position: relative;
 }
+
+.editor_component:not(._optional) > :first-child::after {
+    position: absolute;
+    top: -0.2rem;
+    right: 0.5rem;
+    content: "*";
+    color: var(--warning);
+    font-weight: 700;
+}
+
+/* #region tags */
 
 #editor_tags_display {
     display: flex;
@@ -436,7 +466,7 @@ textarea {
     width: 0;
     height: 70%;
     border-left: 2px solid var(--hover-mix);
-    content: ""
+    content: "";
 }
 
 .tag_remove {
@@ -534,6 +564,8 @@ textarea {
     position: unset;
 }
 
+/* #endregion tags */
+
 #editor_display_method > .radio_option{
     height: 2rem;
     width: 6rem;
@@ -598,11 +630,16 @@ textarea {
 #editor_icon_preview {
     height: 4.8rem;
     aspect-ratio: 1 / 1;
-    background: red;
     grid-area: 1 / 2 / 3 / 3;
     border-radius: 0.4rem;
+    outline: 2px solid var(--border-mix);
 }
 
+#editor_icon_preview > * {
+    margin: 5%;
+    height: 90%;
+    aspect-ratio: 1 / 1;
+}
 
 #editor_bottom_bar {
     position: absolute;

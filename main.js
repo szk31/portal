@@ -303,6 +303,27 @@ function delete_node(uuid) {
     return the_delete_part(the_finding_part(tree));
 }
 
+const using_object_url = new Set();
+
+async function get_icon_by_node(node) {
+    // use indecDB blob for normal case
+    /** @type { Blob | undefined } */
+    const blob = await get(`${key_icon_prefix}${node.uuid}`);
+    if (blob === undefined || !(blob instanceof Blob) || !blob.size) {
+        return `<div class="icon _custom" style="--icon: var(--icon-default)"></div>`;
+    } else {
+        const url = URL.createObjectURL(blob);
+        const return_str = `<image class="icon" src="${url}"></image>`;
+        using_object_url.add(url);
+        return return_str;
+    }
+}
+
+function clear_object_url() {
+    using_object_url.forEach(url => URL.revokeObjectURL(url));
+    using_object_url.clear();
+}
+
 //#endregion utility
 
 async function render_portal() {
@@ -324,23 +345,6 @@ async function render_portal() {
                     name: "Manage",
                     url: "::manage",
                     uuid: "icon::edit"
-                },
-                {
-                    name: "test",
-                    note: "note",
-                    display: "array",
-                    child: [
-                        {
-                            name: "Google",
-                            url: "https://www.google.com",
-                            uuid: "icon::default"
-                        },
-                        {
-                            name: "YouTube",
-                            url: "https://www.youtube.com",
-                            uuid: "icon::default"
-                        }
-                    ]
                 }
             ]
         }
@@ -358,8 +362,6 @@ async function render_portal() {
     }
 
     let node_id_issuer = 0;
-    /** @type {string[]} */
-    const using_blobs = [];
 
     /**
      * @param {branch} node
@@ -402,17 +404,7 @@ async function render_portal() {
             const icon_name = node.uuid.replace("icon::", "");
             icon_html = `<div class="icon _custom" style="--icon: var(--icon-${icon_name})"></div>`;
         } else {
-            // use indecDB blob for normal case
-            /** @type { Blob | undefined } */
-            const blob = await get(`${key_icon_prefix}${node.uuid}`);
-            if (blob === undefined || !(blob instanceof Blob) || !blob.size) {
-                console.warn(`Icon for \`${node.name}\`, key: \`${node.uuid}\` not found. Fallback to default.`);
-                icon_html = `<div class="icon _custom" style="--icon: var(--icon-default)"></div>`;
-            } else {
-                const url = URL.createObjectURL(blob);
-                using_blobs.push(url);
-                icon_html = `<image class="icon" src="${url}"></image>`;
-            }
+            icon_html = await get_icon_by_node(node);
         }
 
         return (
@@ -434,9 +426,7 @@ async function render_portal() {
     setTimeout(masonry("#masonry", columns), 10);
 
     // revoke blob URLs
-    setTimeout(() => {
-        using_blobs.forEach(x => URL.revokeObjectURL(x));
-    }, 100);
+    setTimeout(clear_object_url);
 }
 
 doc_on("click", "a", 
@@ -587,7 +577,7 @@ doc_on("click", `#manage_main > :not(._selected)`, (node) => {
  * @param {string?} uuid 
  * @returns 
  */
-function render_editor(uuid = undefined) {
+async function render_editor(uuid = undefined) {
     if (uuid === undefined) {
         uuid = document.querySelector("#manage_main").dataset.selected;
     }
@@ -618,7 +608,8 @@ function render_editor(uuid = undefined) {
         document.querySelector(`#editor_display_method > .radio_option[data-value="array"]`).classList.toggle("disabled", !check_display_method(node));
     } else { // type === "item"
         document.querySelector(`.editor_component[data-type="url"] > input`).value = node.url;
-        // TODO: load icon from index DB
+        document.querySelector(`#editor_icon_preview`).innerHTML = await get_icon_by_node(node);
+        setTimeout(clear_object_url);
     }
 }
 
@@ -790,7 +781,9 @@ doc_on("click", `#editor_icon_fetch`, async function() {
         const start = performance.now();
         const icon_blob = await url_to_blob(url.toString());
         set(`${key_icon_prefix}${uuid}`, icon_blob);
+        document.querySelector(`#editor_icon_preview`).innerHTML = await get_icon_by_node(node);
         console.log(`fetch finished, size: ${icon_blob.size}\ntime used: ${performance.now() - start} ms`);
+        setTimeout(clear_object_url);
     } catch (err) {
         console.warn(`icon fetch error:\n    uuid: ${uuid}\n     err: ${err}`);
         return;
@@ -803,9 +796,30 @@ doc_on("click", "#delete", function() {
     if (!window.confirm(`Are you sure to delete node "${node.name}"?`)) {
         return;
     }
+    // get all used uuids (icons)
+    const child_uuids = new Set();
+    
+    /**
+     * @param {branch | leaf} node 
+     */
+    function drill(node) {
+        if (typeof node?.url === "string") {
+            // only add leaf
+            child_uuids.add(node.uuid);
+            return;
+        }
+        for (const child of node.child) {
+            // do not add branch because branch doesnt have icon
+            drill(child);
+        }
+    }
+
+    drill(node);
+
     if (delete_node(uuid)) {
         commit_tree();
         render_manager();
+        child_uuids.forEach(u => del(`${key_icon_prefix}${u}`));
     }
 });
 
