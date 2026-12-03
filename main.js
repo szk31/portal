@@ -42,6 +42,7 @@ import { masonry } from './masonry.js';
 // idb
 const key_masonry_col = "__portal_column";
 const key_tree = "__portal_tree";
+const key_icon_prefix = "__portal_icon_";
 
 // tags
 const new_item_tag = "  new";
@@ -92,26 +93,16 @@ window.onresize = render_portal;
 
 /**
  * fetch the url's favicon and return as blob
- * @param {string} url 
+ * @param {string} url
  * @returns {Promise<Blob>}
  */
 async function url_to_blob(url) {
-    // escape url
-    const escaped = encodeURIComponent(url);
-
-    // fetch favicon url
-    const url_res = await fetch(`https://faviconapi.com/api/v1/favicon?url=${escaped}`);
-    if (!url_res.ok) {
-        throw new Error(`faviconapi - ${url_res.status}`);
+    const target = `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(url)}&size=64`;
+    const response = await fetch(`https://proxy.cors.dev/${target}`);
+    if (!response.ok) {
+        throw new Error(`favicon fetch error - ${response.status}`);
     }
-    const data = await url_res.json();
-
-    // fetch icon blob
-    const icon_res = await fetch(data.url);
-    if (!icon_res.ok) {
-        throw new Error(`iconblob - ${icon_res.status}`);
-    }
-    return await icon_res.blob();
+    return await response.blob();
 }
 
 /**
@@ -413,8 +404,8 @@ async function render_portal() {
         } else {
             // use indecDB blob for normal case
             /** @type { Blob | undefined } */
-            const blob = await get(node.uuid);
-            if (blob === undefined || !(Blob instanceof Blob) || !blob.size) {
+            const blob = await get(`${key_icon_prefix}${node.uuid}`);
+            if (blob === undefined || !(blob instanceof Blob) || !blob.size) {
                 console.warn(`Icon for \`${node.name}\`, key: \`${node.uuid}\` not found. Fallback to default.`);
                 icon_html = `<div class="icon _custom" style="--icon: var(--icon-default)"></div>`;
             } else {
@@ -782,6 +773,28 @@ doc_on("click", `#editor_display_method > .radio_option:not(.selected):not(.disa
     node.display = radio_node.dataset.value;
     node.tag = node.tag.filter(t => t !== new_item_tag);
     commit_tree();
+});
+
+doc_on("click", `#editor_icon_fetch`, async function() {
+    const uuid = document.querySelector("#manage_main").dataset.selected;
+    const node = get_node_by_uuid(uuid);
+    /** @type {URL} */
+    let url;
+    try {
+        url = new URL(node?.url);    
+    } catch (err) {
+        console.warn(`url parse error:\n    url: ${node?.url}\n    err: ${err}`);
+        return;
+    }
+    try {
+        const start = performance.now();
+        const icon_blob = await url_to_blob(url.toString());
+        set(`${key_icon_prefix}${uuid}`, icon_blob);
+        console.log(`fetch finished, size: ${icon_blob.size}\ntime used: ${performance.now() - start} ms`);
+    } catch (err) {
+        console.warn(`icon fetch error:\n    uuid: ${uuid}\n     err: ${err}`);
+        return;
+    }
 });
 
 doc_on("click", "#delete", function() {
