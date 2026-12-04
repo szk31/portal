@@ -372,6 +372,46 @@ textarea {
     cursor: pointer;
 }
 
+#manage_move_container {
+    position: fixed;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: fit-content;
+    width: fit-content;
+    gap: var(--gap);
+
+    transform: translate(-120%, -50%);
+}
+
+.manager_move_arrow {
+    background: var(--back-colour);
+    border-radius: 100vw;
+    outline: 0.2rem solid currentColor;
+}
+
+.manager_move_arrow > .icon {
+    height: 1rem;
+    aspect-ratio: 1 / 1;
+    margin: 0.4rem;
+
+    mask-image: var(--icon-arrow);
+    background: currentColor;
+    
+    mask-mode: alpha;
+    mask-position: center;
+    mask-size: 200%;
+    mask-repeat: no-repeat;
+}
+
+.manager_move_arrow[data-value="down"] {
+    transform: rotate(180deg);
+}
+
+.manager_move_arrow:not(.disabled):hover {
+    color: var(--accent);
+    cursor: pointer;
+}
+
 /* #endregion manager */
 
 /* #region editor */

@@ -267,22 +267,11 @@ function check_display_method(node) {
 }
 
 /**
- * Delete a node with a given uuid
- * @param {string} uuid - the uuid of the node you want to delete. 
- * @returns {boolean} if deleted successfully
+ * Get the parent array of the given uuid's node.
+ * @param {string} uuid 
+ * @returns {(branch | leaf)[]}
  */
-function delete_node(uuid) {
-    /**
-     * @param {(branch | leaf)[]} nodes - the direct parent array of the node with the uuid
-     */
-    function the_delete_part(nodes) {
-        const index = nodes.findIndex(n => n.uuid === uuid);
-        if (index === -1) {
-            return false;
-        }
-        return nodes.splice(index, 1).length === 1;
-    }
-
+function get_uuid_parent_array(uuid) {
     /**
      * @param {(branch | leaf)[]} nodes 
      */
@@ -300,7 +289,21 @@ function delete_node(uuid) {
         }
     }
 
-    return the_delete_part(the_finding_part(tree));
+    return the_finding_part(tree);
+}
+
+/**
+ * Delete a node with a given uuid
+ * @param {string} uuid - the uuid of the node you want to delete. 
+ * @returns {boolean} if deleted successfully
+ */
+function delete_node(uuid) {
+    const nodes = get_uuid_parent_array(uuid);
+    const index = nodes.findIndex(n => n.uuid === uuid);
+    if (index === -1) {
+        return false;
+    }
+    return nodes.splice(index, 1).length === 1;
 }
 
 /** @type {Set<string>} */
@@ -330,6 +333,26 @@ async function get_icon_by_node(node) {
 function clear_object_url() {
     using_object_url.forEach(url => URL.revokeObjectURL(url));
     using_object_url.clear();
+}
+
+/**
+ * Update the position and state of the move up and down button. 
+ * @param {string} uuid 
+ */
+function update_manage_move(uuid) {
+    const node_rect = document.querySelector(`#manage_main > [data-uuid="${uuid}"]`).getBoundingClientRect();
+    // move manage_move arrows
+    const manager_rect = document.querySelector(`#manage`).getBoundingClientRect();
+    const controller = document.querySelector(`#manage_move_container`);
+    controller.style.top = `${-manager_rect.top + node_rect.top + node_rect.height * 0.5}px`;
+    controller.style.left = `${-manager_rect.left + node_rect.left}px`;
+    controller.classList.toggle("hidden", uuid === "root");
+
+    // check if the button can be pressed
+    const parent_array = get_uuid_parent_array(uuid);
+    const index = parent_array.findIndex(n => n.uuid === uuid);
+    document.querySelector(`#manage_move_container > [data-value="up"]`).classList.toggle("disabled", index === 0);
+    document.querySelector(`#manage_move_container > [data-value="down"]`).classList.toggle("disabled", index === parent_array.length - 1);
 }
 
 //#endregion utility
@@ -587,9 +610,22 @@ doc_on("click", `#manager_add_folder:not(.disabled)`, () => manager_add("branch"
 doc_on("click", `#manager_add_item:not(.disabled)`, () => manager_add("leaf"));
 
 doc_on("click", `#manage_main > :not(._selected)`, (node) => {
-    document.querySelector("#manage_main").dataset.selected = node.dataset.uuid;
-    render_editor(node.dataset.uuid);
+    const uuid = node.dataset.uuid;
+    document.querySelector("#manage_main").dataset.selected = uuid;
+    render_editor(uuid);
     render_manager();
+    update_manage_move(uuid);
+});
+
+doc_on("click", `#manage_move_container > :not(.disabled)`, function(node) {
+    const uuid = document.querySelector("#manage_main").dataset.selected;
+    const arr = get_uuid_parent_array(uuid);
+    const delta = node.dataset.value === "up" ? -1 : 1;
+    const i = arr.findIndex(c => c.uuid === uuid);
+    [arr[i], arr[i + delta]] = [arr[i + delta], arr[i]];
+    commit_tree();
+    render_manager();
+    update_manage_move(uuid);
 });
 
 /**
@@ -674,7 +710,7 @@ function update_tag_list(uuid = undefined) {
     document.querySelector(`#etce_ddl`).innerHTML = new_html;
 }
 
-doc_on("click", `.tag_remove`,     function(ele) {
+doc_on("click", `.tag_remove`, function(ele) {
     const tag = ele.dataset.value;
     const uuid = document.querySelector("#manage_main").dataset.selected;
     const node = get_node_by_uuid(uuid);
