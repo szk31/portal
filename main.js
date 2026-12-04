@@ -35,13 +35,28 @@ import { masonry } from './masonry.js';
  * @property {(branch | leaf)[]} child
  */
 
+/**
+ * @typedef {Object} tree
+ * @property {string} name
+ * - Display name
+ * @property {string} uuid
+ * - profile UUID
+ * @property {string[]} hidden_tag
+ * - tags thats set to be hidden on this profile
+ * @property {branch[]} branches
+ */
+
 //#endregion typedef
 
 //#region variable
 
 // idb
+/** @description This stores the override of how many columns there should be, default 0 (auto) */
 const key_masonry_col = "__portal_column";
+/** @description This stores all profiles of their tree */
 const key_tree = "__portal_tree";
+/** @description This stores the should-be loaded profile's UUID */
+const key_active_profile = "__portal_profile";
 const key_icon_prefix = "__portal_icon_";
 
 // tags
@@ -70,7 +85,7 @@ const _prototype = {
 }
 
 /** @type {branch[]} */
-let tree = await get(key_tree) ?? [];
+let tree = [];
 
 // future configs
 const do_array_tooltip = true;
@@ -78,13 +93,9 @@ const do_array_tooltip = true;
 //#endregion variable
 
 window.onload = async () => {
-    // read existing tree
-    /** @type {branch[] | undefined} */
-    const _tree = await get(key_tree);
-    if (_tree) {
-        tree = _tree;
-    }
+    tree = await fetch_tree();
     render_portal();
+    render_manager();
 }
 
 window.onresize = render_portal;
@@ -147,10 +158,43 @@ function ls(key, val = null) {
 }
 
 /**
+ * @param {string?} uuid - the profile uuid should be loaded
+ * @returns {Promise<branch[]>}
+ */
+async function fetch_tree(uuid = undefined) {
+    /** @type {tree[]} */
+    const all_trees = await get(key_tree) ?? [];
+    if (!uuid) {
+        // get idb key if param is not available
+        uuid = await get(key_active_profile) ?? crypto.randomUUID();;
+    }
+    const output = all_trees.find(t => t.uuid === uuid);
+    if (!output) {
+        // make that uuid a thing if that's not the case
+        // this is basically only ran for initialisation
+        all_trees.push({
+            name: "default",
+            uuid: uuid,
+            hidden_tag: [],
+            branches: []
+        });
+        await set(key_active_profile, uuid);
+        await set(key_tree, all_trees);
+        return [];
+    }
+    return output.branches;
+}
+
+/**
  * @description Saves the current tree to indexDB.
  */
-function commit_tree() {
-    set(key_tree, tree);
+async function commit_tree() {
+    // get the current tree
+    /** @type {tree[]} */
+    const all_trees = await get(key_tree);
+    const uuid = await get(key_active_profile);
+    all_trees.find(t => t.uuid === uuid).branches = tree;
+    await set(key_tree, all_trees);
 }
 
 /**
@@ -347,7 +391,9 @@ function update_manage_move(uuid) {
     controller.style.top = `${-manager_rect.top + node_rect.top + node_rect.height * 0.5}px`;
     controller.style.left = `${-manager_rect.left + node_rect.left}px`;
     controller.classList.toggle("hidden", uuid === "root");
-
+    if (uuid === "root") {
+        return;
+    }
     // check if the button can be pressed
     const parent_array = get_uuid_parent_array(uuid);
     const index = parent_array.findIndex(n => n.uuid === uuid);
@@ -604,6 +650,7 @@ function manager_add(type) {
     document.querySelector("#manage_main").dataset.selected = node.uuid;
     render_editor(node.uuid);
     render_manager();
+    update_manage_move(node.uuid);
 }
 
 doc_on("click", `#manager_add_folder:not(.disabled)`, () => manager_add("branch"));
@@ -879,6 +926,3 @@ doc_on("click", "#delete", function() {
         child_uuids.forEach(u => del(`${key_icon_prefix}${u}`));
     }
 });
-
-// init manager
-render_manager();
