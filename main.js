@@ -93,12 +93,43 @@ const do_array_tooltip = true;
 //#endregion variable
 
 window.onload = async () => {
+    if (!navigator.storage?.persist && !(await navigator.storage.persisted())) {
+        const persisted = await navigator.storage.persist();
+        // TODO: ask user to bookmark or PWA so chromium doesnt hate me
+    }
     tree = await fetch_tree();
     render_portal();
     render_manager();
 }
 
 window.onresize = render_portal;
+
+let image_error_reload_flag = false;
+document.addEventListener("error", async (e) => {
+
+    if (e.target.tagName !== "IMG") {
+        return;
+    }
+
+    async function _reset() {
+        image_error_reload_flag = true;
+        await render_portal();
+        setTimeout(() => {
+            image_error_reload_flag = false;
+        }, 1);
+    }
+    // re-render if therers not already one going on
+    if (!image_error_reload_flag) {
+        await _reset();
+        return;
+    }
+    // fallback, check if the error still exist 200ms later
+    setTimeout(() => {
+        if (e.target.isConnected) {
+            _reset();
+        }
+    }, 200);
+}, true);
 
 //#region utility
 
@@ -355,7 +386,7 @@ const using_object_url = new Set();
 /**
  * Gets a node's icon as ready-to-use HTML string.
  * @param {leaf} node 
- * @returns {string}
+ * @returns {Promise<string>}
  */
 async function get_icon_by_node(node) {
     // use indecDB blob for normal case
@@ -372,7 +403,7 @@ async function get_icon_by_node(node) {
 }
 
 /**
- * Revoke used image URLs after adding to DOM
+ * Revoke used image URLs after added to DOM
  */
 function clear_object_url() {
     using_object_url.forEach(url => URL.revokeObjectURL(url));
