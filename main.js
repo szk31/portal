@@ -99,7 +99,6 @@ window.onload = async () => {
     }
     tree = await fetch_tree();
     render_portal();
-    render_manager();
 }
 
 window.onresize = render_portal;
@@ -384,16 +383,21 @@ function delete_node(uuid) {
 /** @type {Set<string>} */
 const using_object_url = new Set();
 /**
- * Gets a node's icon as ready-to-use HTML string.
- * @param {leaf} node 
+ * Gets a uuid's icon as ready-to-use HTML string.
+ * @param {leaf | tree} uuid 
+ * @param {string?} fallback_name - use the first character of this string if blob not found
  * @returns {Promise<string>}
  */
-async function get_icon_by_node(node) {
+async function get_icon_by_uuid(uuid, fallback_name = undefined) {
     // use indecDB blob for normal case
     /** @type { Blob | undefined } */
-    const blob = await get(`${key_icon_prefix}${node.uuid}`);
+    const blob = await get(`${key_icon_prefix}${uuid}`);
     if (blob === undefined || !(blob instanceof Blob) || !blob.size) {
-        return `<div class="icon _custom" style="--icon: var(--icon-default)"></div>`;
+        if (fallback_name) {
+            return [...fallback_name][0];
+        } else {
+            return `<div class="icon _custom" style="--icon: var(--icon-default)"></div>`;
+        }
     } else {
         const url = URL.createObjectURL(blob);
         const return_str = `<image class="icon" src="${url}"></image>`;
@@ -435,6 +439,10 @@ function update_manage_move(uuid) {
 //#endregion utility
 
 async function render_portal() {
+    // get profile items
+    /** @type {tree[]} */
+    const profiles = await get(key_tree);
+
     // add setting display as the first item
     /** @type {branch[]} */
     const render_tree = [
@@ -450,9 +458,27 @@ async function render_portal() {
                     uuid: "icon::setting"
                 },
                 {
-                    name: "Manage",
+                    name: "Editor Portal Items",
                     url: "::manage",
                     uuid: "icon::edit"
+                },
+                {
+                    name: "Profile/Import/Export",
+                    url: "::profile",
+                    uuid: "icon::masks"
+                },
+                {
+                    name: "Profile",
+                    note: "",
+                    display: "array",
+                    uuid: "idk",
+                    child: profiles.map(p => {
+                        return {
+                            name: p.name,
+                            url: "::change_profile",
+                            uuid: p.uuid
+                        }
+                    })
                 }
             ]
         }
@@ -507,16 +533,20 @@ async function render_portal() {
     async function drill_leaf(node, show_name) {
         /** @type {string} */
         let icon_html;
+        const is_profile = node.url === "::change_profile";
         // process custom icon class
         if (node.uuid.startsWith("icon::")) {
             const icon_name = node.uuid.replace("icon::", "");
             icon_html = `<div class="icon _custom" style="--icon: var(--icon-${icon_name})"></div>`;
         } else {
-            icon_html = await get_icon_by_node(node);
+            icon_html = await get_icon_by_uuid(node.uuid, is_profile ? node.name : undefined);
         }
 
+        const tooltip = (show_name || !do_array_tooltip) ? "" : ` data-name="${node.name}"`;
+        const uuid = is_profile ? ` data-uuid="${node.uuid}"` : "";
+
         return (
-        `<div class="masonry_link" data-block_id="${node_id_issuer++}"${show_name || !do_array_tooltip ? "" : `data-name="${node.name}"`}>
+        `<div class="masonry_link" data-block_id="${node_id_issuer++}"${tooltip}${uuid}>
             <a href="${node.url}" target="${link_target}">
                 ${icon_html}
                 ${show_name ? `<span>${node.name}</span>` : ""}
@@ -537,28 +567,38 @@ async function render_portal() {
     setTimeout(clear_object_url);
 }
 
-doc_on("click", "a", 
-    /**
-     * @param {HTMLAnchorElement} ele 
-     * @param {Event} e 
-     */
-    function(ele, e) {
-        const pathname = new URL(ele.href).pathname;
+doc_on("click", "a", async function(node, e) {
+        const pathname = new URL(node.href).pathname;
         if (!pathname.startsWith("/::")) {
             return;
         }
         e.preventDefault();
         const comp_name = pathname.replace("/::", "");
-        document.querySelector(`#${comp_name}`).classList.remove("hidden");
-        document.querySelector("#backdrop").classList.remove("hidden");
         switch (comp_name) {
+            case "setting": {
+                document.querySelectorAll(`#setting, #backdrop`).forEach(n => n.classList.remove("hidden"));
+                break;
+            }
             case "manage": {
+                document.querySelectorAll(`#manage, #backdrop`).forEach(n => n.classList.remove("hidden"));
+                render_manager();
                 // open editor when the selected item is not root
                 const uuid = document.querySelector("#manage_main").dataset.selected;
                 if (uuid !== "root") {
                     render_editor(uuid);
                 }
                 break;
+            }
+            case "profile": {
+                document.querySelectorAll(`#profile, #backdrop`).forEach(n => n.classList.remove("hidden"));
+                render_profile();
+                break;
+            }
+            case "change_profile": {
+                const new_profile_uuid = node.closest(`[data-uuid]`).dataset.uuid;
+                await set(key_active_profile, new_profile_uuid);
+                tree = await fetch_tree(new_profile_uuid);
+                render_portal();
             }
         }
     }
@@ -629,7 +669,6 @@ function render_manager() {
     }
 
     manager_update_selected();
-    document.querySelectorAll(`#manage_main > ._selected`).forEach(_ => _.classList.remove("_selected"));
     // include root into rendering
     document.querySelector(`#manage_main`).innerHTML = _drill([
         {
@@ -642,8 +681,7 @@ function render_manager() {
 
 doc_on("click", "#backdrop", function() {
     render_portal();
-    document.querySelectorAll(`#manage, #editor, #setting`).forEach(n => n.classList.add("hidden"));
-    document.querySelector("#backdrop").classList.add("hidden");
+    document.querySelectorAll(`#backdrop, .popup`).forEach(n => n.classList.add("hidden"));
 });
 
 /**
@@ -741,7 +779,7 @@ async function render_editor(uuid = undefined) {
         document.querySelector(`#editor_display_method > .radio_option[data-value="array"]`).classList.toggle("disabled", !check_display_method(node));
     } else { // type === "item"
         document.querySelector(`.editor_component[data-type="url"] > input`).value = node.url;
-        document.querySelector(`#editor_icon_preview`).innerHTML = await get_icon_by_node(node);
+        document.querySelector(`#editor_icon_preview`).innerHTML = await get_icon_by_uuid(node.uuid);
         setTimeout(clear_object_url);
     }
 }
@@ -914,7 +952,7 @@ doc_on("click", `#editor_icon_fetch`, async function() {
         const start = performance.now();
         const icon_blob = await url_to_blob(url.toString());
         set(`${key_icon_prefix}${uuid}`, icon_blob);
-        document.querySelector(`#editor_icon_preview`).innerHTML = await get_icon_by_node(node);
+        document.querySelector(`#editor_icon_preview`).innerHTML = await get_icon_by_uuid(node.uuid);
         console.log(`fetch finished, size: ${icon_blob.size}\ntime used: ${performance.now() - start} ms`);
         setTimeout(clear_object_url);
     } catch (err) {
@@ -956,4 +994,64 @@ doc_on("click", "#delete", function() {
         render_manager();
         child_uuids.forEach(u => del(`${key_icon_prefix}${u}`));
     }
+});
+
+async function render_profile() {
+    /** @type {tree[]} */
+    const profiles = await get(key_tree);
+    const using = await get(key_active_profile);
+    let new_html = ``;
+    for (const pf of profiles) {
+        // check if this profile has a custom icon
+        const icon = await get_icon_by_uuid(pf.uuid, pf.name);
+        const is_using = using === pf.uuid;
+        new_html += 
+            `<div class="profile_item${is_using ? " _selected" : ""}" data-uuid="${pf.uuid}">
+                <div class="profile_omni" data-action="${is_using ? "" : "delete"}"></div>
+                <input type="text" class="profile_name" value="${pf.name}" placeholder="Input profile name">
+                <div class="profile_icon">${icon}</div>
+            </div>`;
+    }
+    document.querySelector(`#profile_container`).innerHTML = `${new_html}<div>+ Add a New Profile</div>`;
+}
+
+doc_on("focusout", `.profile_name`, async function(node) {
+    const uuid = node.closest(".profile_item").dataset.uuid;
+    const new_name = node.value;
+    /** @type {tree[]} */
+    const profiles = await get(key_tree);
+    profiles.find(p => p.uuid === uuid).name = new_name;
+    await set(key_tree, profiles);
+    render_profile();
+});
+
+doc_on("click", `.profile_omni[data-action="delete"]`, async function(node) {
+    const uuid = node.closest(".profile_item").dataset.uuid;
+    /** @type {tree[]} */
+    const profiles = await get(key_tree);
+    if (!confirm(`Are you sure to delete profile \`${profiles.find(p => p.uuid === uuid).name}\`?`)) {
+        return;
+    }
+    const index = profiles.findIndex(p => p.uuid === uuid);
+    profiles.splice(index, 1);
+    await set(key_tree, profiles);
+    render_profile();
+});
+
+doc_on("click", `.profile_omni[data-action="select"]`, n => n.classList.toggle("selected"));
+
+// TODO: custom profile icon
+doc_on("click", `.profile_icon`, () => {});
+
+doc_on("click", `#profile_container > :last-child`, async function() {
+    /** @type {tree[]} */
+    const profiles = await get(key_tree);
+    profiles.push({
+        name: "New Profile",
+        uuid: crypto.randomUUID(),
+        hidden_tag: [],
+        branches: []
+    });
+    await set(key_tree, profiles);
+    render_profile();
 });

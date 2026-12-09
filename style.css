@@ -4,7 +4,7 @@
     --text-colour: #cfcfcf;
     --back-colour: #2f2f2f;
     --accent: #c74f1f;
-    --block-back-colour: #4f4f473f;
+    --block-back-colour: #4f4f477f;
     --warning: #df1f1f;
     --hover-mix: color-mix(in srgb, currentColor 20%, transparent 0%);
     --border-mix: color-mix(in srgb, currentColor 60%, transparent 0%);
@@ -38,6 +38,7 @@ input, textarea {
     border-radius: 0.4rem;
     padding: 0.4rem 0.6rem;
     background: var(--block-back-colour);
+    color: inherit;
 }
 
 input:focus, textarea:focus {
@@ -63,10 +64,15 @@ textarea {
     display: none !important;
 }
 
+.transparent {
+	opacity: 0 !important;
+    cursor: default !important;
+}
+
 .disabled {
     filter: grayscale(1);
     opacity: 0.667;
-    cursor: not-allowed;
+    cursor: not-allowed !important;
 }
 
 /* #region utility */
@@ -192,6 +198,23 @@ textarea {
     font-weight: 700;
 }
 
+.masonry_link[data-uuid] {
+    height: 1.5rem;
+    min-height: max-content;
+}
+/* TODO: this needs update after icon support */
+.masonry_link[data-uuid] > a {
+    aspect-ratio: 1 / 1;
+    height: 100%;
+    user-select: none;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 144%;
+    font-weight: 700;
+}
+
 .masonry_link > a {
     display: grid;
     grid-template-columns: 1.5rem auto;
@@ -268,8 +291,7 @@ textarea {
     grid-template-rows: auto auto 1fr;
 }
 
-#manage > div:first-child,
-#editor > div:first-child {
+.popup > div:first-child {
     font-size: 160%;
 }
 
@@ -328,7 +350,7 @@ textarea {
 }
 
 #manage_main {
-    background: var(--hover-mix);
+    background: var(--block-back-colour);
     border-radius: var(--gap);
     padding: 0.5rem;
     overflow-y: scroll;
@@ -705,3 +727,188 @@ textarea {
 }
 
 /* #endregion editor */
+
+/* #region profile */
+
+#profile {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    height: max-content;
+    width: 20rem;
+    transform: translate(-50%, -50%);
+
+    background: var(--back-colour);
+    border-radius: 0.6rem;
+    outline: 0.3rem solid var(--accent);
+    padding: 1.44rem;
+}
+
+#profile_container {
+    margin: 0.8rem 0;
+    height: 20rem;
+    background: var(--block-back-colour);
+    border-radius: 0.8rem;
+    padding: 0.4rem;
+    overflow: scroll;
+}
+
+.profile_item {
+    display: grid;
+    grid-template-columns: 1.6rem 1fr 2rem;
+    gap: var(--gap);
+
+    padding: 0.4rem 0.6rem;
+    border-radius: 0.4rem;
+    margin-bottom: 0.4rem;
+}
+
+.profile_item._selected {
+    background: linear-gradient(137deg, #AFAF1F1F 0%, #AF7F1F1F 50%, #5FAF7F1F 100%);
+    outline: 1px solid var(--hover-mix);
+}
+
+#profile_container > :last-child {
+    margin: 1.44rem auto;
+    padding: 0.4rem 0.6rem;
+    width: fit-content;
+
+    outline: 2px solid var(--hover-mix);
+    border-radius: 0.4rem;
+}
+
+.profile_omni {
+    margin: auto;
+    height: 1.6rem;
+    aspect-ratio: 1 / 1;
+    
+    background: currentColor;
+    
+    mask-mode: alpha;
+    mask-position: center;
+    mask-size: 120%;
+    mask-repeat: no-repeat;
+
+    cursor: pointer;
+}
+
+.profile_omni[data-action=""] {
+    mask-image: var(--icon-using);
+    cursor: unset;
+}
+
+.profile_omni:not([data-action=""]):hover {
+    background: var(--accent);
+}
+
+.profile_omni[data-action="delete"] {
+    mask-image: var(--icon-delete);
+}
+
+.profile_omni[data-action="select"] {
+    mask-image: var(--icon-checkbox);
+}
+
+.profile_omni[data-action="select"].selected {
+    mask-image: var(--icon-checkbox_checked);
+}
+
+.profile_icon {
+    aspect-ratio: 1 / 1;
+    cursor: pointer;
+}
+
+.profile_icon:has(.icon) {
+    /* TODO: do after custom icon are supported */
+}
+
+.profile_icon:not(:has(.icon)) {
+    border-radius: 100vw;
+    outline: 2px solid var(--accent);
+    user-select: none;
+
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 120%;
+    font-weight: 700;
+}
+
+.profile_icon:not(:has(.icon)):hover {
+    outline-width: 3px;
+}
+
+#profile_container > :last-child:hover {
+    outline-color: var(--accent);
+    cursor: pointer;
+}
+
+
+
+
+
+
+#profile_eximport_container {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.6rem, 1fr));
+    gap: 0.7rem 0.1rem;
+}
+
+#profile_eximport_container > div {
+    width: 7.2rem;
+    margin: auto;
+    padding: 0.2rem 0.8rem;
+    outline: 2px solid var(--hover-mix);
+    border-radius: 0.4rem;
+    height: 2rem;
+}
+
+#profile_eximport_container > :not(.activated):hover {
+    outline-color: var(--accent);
+    cursor: pointer;
+}
+
+.profile_icon_button {
+    display: grid;
+    grid-template-columns: 1.6rem 1fr;
+}
+
+.profile_icon_button.activated {
+    background: var(--accent);
+    color: var(--back-colour);
+    font-weight: 700;
+}
+
+.profile_icon_button > .icon {
+    margin: auto;
+    height: 1.6rem;
+    aspect-ratio: 1 / 1;
+    
+    background: currentColor;
+    
+    mask-mode: alpha;
+    mask-position: center;
+    mask-size: cover;
+    mask-repeat: no-repeat;
+}
+
+#profile_export > .icon {
+    mask-image: var(--icon-export);
+}
+
+#profile_import > .icon {
+    mask-image: var(--icon-import);
+}
+
+.profile_icon_button > :last-child {
+    display: flex;
+    align-items: center;
+    padding-left: 0.6rem;
+}
+
+.profile_iconless_button {
+    display: flex;
+    align-items: center;
+}
+
+/* #endregion profile */
