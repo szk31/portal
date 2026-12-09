@@ -176,6 +176,7 @@ textarea {
     grid-template-columns: repeat(auto-fill, minmax(var(--array-icon-size), 1fr));
     justify-items: center;
     gap: 0 var(--gap);
+    height: calc(var(--array-icon-size) + var(--gap));
 }
 
 .masonry_link[data-name] {
@@ -199,11 +200,10 @@ textarea {
 }
 
 .masonry_link[data-uuid] {
-    height: 1.5rem;
-    min-height: max-content;
+    height: var(--array-icon-size);
 }
-/* TODO: this needs update after icon support */
-.masonry_link[data-uuid] > a {
+
+.masonry_link[data-uuid] > a:not(:has(.icon)) {
     aspect-ratio: 1 / 1;
     height: 100%;
     user-select: none;
@@ -819,7 +819,20 @@ textarea {
 }
 
 .profile_icon:has(.icon) {
-    /* TODO: do after custom icon are supported */
+    border-radius: 0.4rem;
+}
+
+.profile_icon:has(.icon):hover {
+    background: var(--hover-mix);
+}
+
+.profile_icon > .icon {
+    margin: 5%;
+    display: flex;
+    align-items: center;
+
+    height: 90%;
+    aspect-ratio: 1 / 1;
 }
 
 .profile_icon:not(:has(.icon)) {

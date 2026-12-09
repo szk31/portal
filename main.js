@@ -436,6 +436,72 @@ function update_manage_move(uuid) {
     document.querySelector(`#manage_move_container > [data-value="down"]`).classList.toggle("disabled", index === parent_array.length - 1);
 }
 
+async function prompt_image_blob() {
+    const file = await new Promise((resolve) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.hidden = true;
+        document.body.appendChild(input);
+
+        input.addEventListener("change", () => {
+            const file = input.files?.[0] ?? null;
+            input.remove();
+            resolve(file);
+        }, { once: true });
+
+        input.addEventListener("cancel", () => {
+            input.remove();
+            resolve(null);
+        }, { once: true });
+
+        input.click();
+    });
+
+    if (!file) {
+        return;
+    }
+    if (!file.type.startsWith("image/")) {
+        throw new Error("selected file not an image");
+    }
+
+    const image = await createImageBitmap(file);
+
+    try {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 64;
+
+        const context = canvas.getContext("2d");
+        if (!context) {
+            throw new Error("canvas is unavailable");
+        }
+
+        // fit mode
+        const scale = Math.min(64 / image.width, 64 / image.height);
+        const width = image.width * scale;
+        const height = image.height * scale;
+        const x = (64 - width) / 2;
+        const y = (64 - height) / 2;
+
+        // nearest-neighbour for pixelated(-ish) icons
+        context.imageSmoothingEnabled = image.width >= 32 && image.height >= 32;
+        if (context.imageSmoothingEnabled) {
+            context.imageSmoothingQuality = "high";
+        }
+
+        context.drawImage(image, x, y, width, height);
+
+        return await new Promise((resolve, reject) => {
+            canvas.toBlob(
+                blob => blob ? resolve(blob) : reject(new Error("image export failed")),
+                "image/png"
+            );
+        });
+    } finally {
+        image.close();
+    }
+}
+
 //#endregion utility
 
 async function render_portal() {
@@ -443,46 +509,49 @@ async function render_portal() {
     /** @type {tree[]} */
     const profiles = await get(key_tree);
 
+    const system_block = {
+        name: "",
+        note: "",
+        display: "list",
+        uuid: "_base",
+        child: [
+            {
+                name: "Setting",
+                url: "::setting",
+                uuid: "icon::setting"
+            },
+            {
+                name: "Editor Portal Items",
+                url: "::manage",
+                uuid: "icon::edit"
+            },
+            {
+                name: "Profile/Import/Export",
+                url: "::profile",
+                uuid: "icon::masks"
+            }
+        ]
+    };
+
+    if (profiles.length > 1) {
+        system_block.child.push({
+            name: "Profile",
+            note: "",
+            display: "array",
+            uuid: "uuid::profile",
+            child: profiles.map(p => {
+                return {
+                    name: p.name,
+                    url: "::change_profile",
+                    uuid: p.uuid
+                }
+            })
+        });
+    }
+
     // add setting display as the first item
     /** @type {branch[]} */
-    const render_tree = [
-        {
-            name: "",
-            note: "",
-            display: "list",
-            uuid: "_base",
-            child: [
-                {
-                    name: "Setting",
-                    url: "::setting",
-                    uuid: "icon::setting"
-                },
-                {
-                    name: "Editor Portal Items",
-                    url: "::manage",
-                    uuid: "icon::edit"
-                },
-                {
-                    name: "Profile/Import/Export",
-                    url: "::profile",
-                    uuid: "icon::masks"
-                },
-                {
-                    name: "Profile",
-                    note: "",
-                    display: "array",
-                    uuid: "idk",
-                    child: profiles.map(p => {
-                        return {
-                            name: p.name,
-                            url: "::change_profile",
-                            uuid: p.uuid
-                        }
-                    })
-                }
-            ]
-        }
-    ].concat(tree);
+    const render_tree = [system_block, ...tree];
 
     // calculate column when needed
     /** @type {number | undefined} */
@@ -961,6 +1030,15 @@ doc_on("click", `#editor_icon_fetch`, async function() {
     }
 });
 
+doc_on("click", `#editor_icon_upload`, async function() {
+    const uuid = document.querySelector("#manage_main").dataset.selected;
+    const blob = await prompt_image_blob();
+    if (blob) {
+        await set(`${key_icon_prefix}${uuid}`, blob);
+        render_editor();
+    }
+})
+
 doc_on("click", "#delete", function() {
     const uuid = document.querySelector("#manage_main").dataset.selected;
     const node = get_node_by_uuid(uuid);
@@ -1040,8 +1118,18 @@ doc_on("click", `.profile_omni[data-action="delete"]`, async function(node) {
 
 doc_on("click", `.profile_omni[data-action="select"]`, n => n.classList.toggle("selected"));
 
-// TODO: custom profile icon
-doc_on("click", `.profile_icon`, () => {});
+doc_on("click", `.profile_icon`, async function(node) {
+    const uuid = node.closest(".profile_item").dataset.uuid;
+    try {
+        const blob = await prompt_image_blob();
+        if (blob) {
+            await set(`${key_icon_prefix}${uuid}`, blob);
+        }
+    } catch (err) {
+        console.warn(err);
+    }
+    render_profile();
+});
 
 doc_on("click", `#profile_container > :last-child`, async function() {
     /** @type {tree[]} */
