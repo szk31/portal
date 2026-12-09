@@ -876,7 +876,7 @@ textarea {
     height: 2rem;
 }
 
-#profile_eximport_container > :not(.activated):hover {
+#profile_eximport_container > :not(.activated):not(.disabled):hover {
     outline-color: var(--accent);
     cursor: pointer;
 }
@@ -911,6 +911,16 @@ textarea {
 
 #profile_import > .icon {
     mask-image: var(--icon-import);
+}
+
+#profile_export._expanded {
+    grid-area: 1 / 1 / 2 / 3;
+    width: 17.5rem;
+}
+
+#profile_import._expanded {
+    grid-area: 1 / 1 / 2 / 3;
+    width: 17.5rem;
 }
 
 .profile_icon_button > :last-child {

@@ -751,6 +751,7 @@ function render_manager() {
 doc_on("click", "#backdrop", function() {
     render_portal();
     document.querySelectorAll(`#backdrop, .popup`).forEach(n => n.classList.add("hidden"));
+    document.querySelector(`#profile_eximport_cancel`).click();
 });
 
 /**
@@ -837,12 +838,12 @@ async function render_editor(uuid = undefined) {
 
     // load current values
     // common
-    document.querySelector(`.editor_component[data-type="display"] > input`).value = escape_html(node.name);
+    document.querySelector(`.editor_component[data-type="display"] > input`).value = node.name;
     // tags
     update_tag_list(uuid);
     // exclusive
     if (type === "folder") {
-        document.querySelector(`.editor_component[data-type="desc"] > textarea`).value = escape_html(node.note);
+        document.querySelector(`.editor_component[data-type="desc"] > textarea`).value = node.note;
         document.querySelectorAll(`#editor_display_method > .radio_option`).forEach(_ => _.classList.remove("selected"));
         document.querySelector(`#editor_display_method > .radio_option[data-value="${node.display}"]`).classList.add("selected");
         document.querySelector(`#editor_display_method > .radio_option[data-value="array"]`).classList.toggle("disabled", !check_display_method(node));
@@ -1093,11 +1094,16 @@ async function render_profile() {
     document.querySelector(`#profile_container`).innerHTML = `${new_html}<div>+ Add a New Profile</div>`;
 }
 
-doc_on("focusout", `.profile_name`, async function(node) {
+doc_on("focusout", `.profile_name:not([readonly])`, async function(node) {
     const uuid = node.closest(".profile_item").dataset.uuid;
     const new_name = node.value;
     /** @type {tree[]} */
     const profiles = await get(key_tree);
+    const item = profiles.find(p => p.uuid === uuid);
+    // do nothing when not changed
+    if (item.name === new_name) {
+        return;
+    }
     profiles.find(p => p.uuid === uuid).name = new_name;
     await set(key_tree, profiles);
     render_profile();
@@ -1116,7 +1122,10 @@ doc_on("click", `.profile_omni[data-action="delete"]`, async function(node) {
     render_profile();
 });
 
-doc_on("click", `.profile_omni[data-action="select"]`, n => n.classList.toggle("selected"));
+doc_on("click", `.profile_omni[data-action="select"]`, n => {
+    n.classList.toggle("selected");
+    update_eximport_commit_button();
+});
 
 doc_on("click", `.profile_icon`, async function(node) {
     const uuid = node.closest(".profile_item").dataset.uuid;
@@ -1141,5 +1150,104 @@ doc_on("click", `#profile_container > :last-child`, async function() {
         branches: []
     });
     await set(key_tree, profiles);
+    render_profile();
+});
+
+function update_eximport_commit_button() {
+    const ticked_count = document.querySelectorAll(`.profile_omni[data-action="select"].selected`).length;
+    // document.querySelectorAll(`#profile_eximport_code, #profile_eximport_json`).forEach(n => n.classList.toggle("disabled", ticked_count === 0));
+    document.querySelectorAll(`#profile_eximport_json`).forEach(n => n.classList.toggle("disabled", ticked_count === 0));
+}
+
+doc_on("click", `#profile_export:not(.activated)`, function(node) {
+    // change button
+    document.querySelector(`#profile_export > :last-child`).innerHTML = "Export - Select Profile(s)";
+    node.classList.add("_expanded", "activated");
+    document.querySelector(`#profile_import`).classList.add("hidden");
+    document.querySelectorAll(`.profile_iconless_button`).forEach(n => n.classList.remove("hidden"));
+    update_eximport_commit_button();
+
+    // update list
+    document.querySelectorAll(`.profile_omni`).forEach(n => n.dataset.action = "select");
+    document.querySelectorAll(`.profile_name`).forEach(n => n.readOnly = "true");
+});
+
+doc_on("click", `#profile_import:not(.activated)`, function(node) {
+    // change button
+    document.querySelector(`#profile_import > :last-child`).innerHTML = "Import - Choose Method";
+    node.classList.add("_expanded", "activated");
+    document.querySelector(`#profile_export`).classList.add("hidden");
+    document.querySelectorAll(`.profile_iconless_button`).forEach(n => n.classList.remove("hidden"));
+})
+
+doc_on("click", `#profile_eximport_json:not(.disabled)`, async function() {
+    /** @type {tree[]} */
+    const profiles = await get(key_tree);
+    // export
+    if (document.querySelectorAll(`#profile_export.activated`).length) {
+        // gather ticked items
+        const selected = [...document.querySelectorAll(`.profile_omni[data-action="select"].selected`)].map(n => n.closest(`[data-uuid]`).dataset.uuid);
+        const export_json = profiles.filter(p => selected.some(uuid => p.uuid === uuid));
+
+        var data_str = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(export_json));
+        var download_node = document.createElement('a');
+        download_node.setAttribute("href", data_str);
+        download_node.setAttribute("download", `profile_export_${new Date().toISOString()}.json`);
+        document.body.appendChild(download_node);
+        download_node.click();
+        download_node.remove();
+    } else {
+        // import
+        const file = await new Promise((resolve, reject) => {
+            const input = document.createElement("input");
+            input.type = "file";
+            input.accept = ".json,application/json";
+
+            input.addEventListener("change", async () => {
+                const file = input.files?.[0];
+                if (!file) {
+                    reject(new Error("No file selected."));
+                    return;
+                }
+
+                try {
+                    resolve(JSON.parse(await file.text()));
+                } catch (err) {
+                    reject(new Error(`Could not parse the file as JSON: ${err.message}`));
+                }
+            }, { once: true });
+
+            input.click();
+        });
+
+        try {
+            const stat = {
+                success: 0,
+                existed: 0
+            };
+
+            for (const profile of file) {
+                if (profiles.find(p => p.uuid === profile.uuid)) {
+                    stat.existed++;
+                    continue;
+                }
+                profiles.push(profile);
+                stat.success++;
+            }
+
+            await set(key_tree, profiles);
+            alert(`Import finished.\n\n${stat.success} profile(s) suceeded.\n${stat.existed} profile(s) already exists.`);
+            render_profile();
+        } catch (err) {
+            alert(`That was not the correct file format, probably.`);
+        }
+    }
+});
+
+doc_on("click", `#profile_eximport_cancel`, function() {
+    document.querySelector(`#profile_export > :last-child`).innerHTML = "Export";
+    document.querySelector(`#profile_import > :last-child`).innerHTML = "Import";
+    document.querySelectorAll(`.profile_icon_button`).forEach(n => n.classList.remove("_expanded", "activated", "hidden"));
+    document.querySelectorAll(`.profile_iconless_button`).forEach(n => n.classList.add("hidden"));
     render_profile();
 });
