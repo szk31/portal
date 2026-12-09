@@ -93,7 +93,7 @@ const do_array_tooltip = true;
 //#endregion variable
 
 window.onload = async () => {
-    if (!navigator.storage?.persist && !(await navigator.storage.persisted())) {
+    if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
         const persisted = await navigator.storage.persist();
         // TODO: ask user to bookmark or PWA so chromium doesnt hate me
     }
@@ -324,7 +324,7 @@ const escape_html = unsafe => {
 };
 
 /**
- * Return if the node is appicatable for array display.
+ * Return if the node is applicable for array display.
  * @param {branch} node 
  * @returns {boolean}
  */
@@ -389,7 +389,7 @@ const using_object_url = new Set();
  * @returns {Promise<string>}
  */
 async function get_icon_by_uuid(uuid, fallback_name = undefined) {
-    // use indecDB blob for normal case
+    // use indexDB blob for normal case
     /** @type { Blob | undefined } */
     const blob = await get(`${key_icon_prefix}${uuid}`);
     if (blob === undefined || !(blob instanceof Blob) || !blob.size) {
@@ -521,7 +521,7 @@ async function render_portal() {
                 uuid: "icon::setting"
             },
             {
-                name: "Editor Portal Items",
+                name: "Edit Portal Items",
                 url: "::manage",
                 uuid: "icon::edit"
             },
@@ -576,8 +576,8 @@ async function render_portal() {
         const use_list = node.display === "list";
         let _new_html = 
         `<div class="masonry_block" data-block_id="${node_id_issuer++}" style="--remain-depth: ${remain_depth}; --cur-depth: ${cur_depth};">
-            ${node.name ? `<div class="masonry_title">${node.name}</div>` : ""}
-            ${node.note ? `<div class="masonry_note">${node.note}</div>` : ""}
+            ${node.name ? `<div class="masonry_title">${escape_html(node.name)}</div>` : ""}
+            ${node.note ? `<div class="masonry_note">${escape_html(node.note)}</div>` : ""}
             <div class="masonry_list ${use_list ? "_list" : "_array"}">`;
         for (const child of node.child) {
             if (typeof child?.url === "string") {
@@ -611,14 +611,14 @@ async function render_portal() {
             icon_html = await get_icon_by_uuid(node.uuid, is_profile ? node.name : undefined);
         }
 
-        const tooltip = (show_name || !do_array_tooltip) ? "" : ` data-name="${node.name}"`;
+        const tooltip = (show_name || !do_array_tooltip) ? "" : ` data-name="${escape_html(node.name)}"`;
         const uuid = is_profile ? ` data-uuid="${node.uuid}"` : "";
 
         return (
         `<div class="masonry_link" data-block_id="${node_id_issuer++}"${tooltip}${uuid}>
             <a href="${node.url}" target="${link_target}">
                 ${icon_html}
-                ${show_name ? `<span>${node.name}</span>` : ""}
+                ${show_name ? `<span>${escape_html(node.name)}</span>` : ""}
             </a>
         </div>`);
     }
@@ -703,7 +703,7 @@ function manager_update_selected() {
     if (get_depth_as_node(current_selected_uuid) > 3) {
         document.querySelector(`#manager_add_folder`).classList.add("disabled");
     }
-    // 3. refuse to add a new {type} when theres an unmodiflied one there
+    // 3. refuse to add a new {type} when theres an unmodified one there
     if (node?.child) {
         if (node.child.filter(c => c?.child && c.tag.some(t => t === new_item_tag)).length) {
             document.querySelector(`#manager_add_folder`).classList.add("disabled");
@@ -720,7 +720,7 @@ function render_manager() {
     const current_selected_uuid = document.querySelector("#manage_main").dataset.selected;
 
     /**
-     * This helper recuresively renders the folder tree.
+     * This helper recursively renders the folder tree.
      * @param {(branch | leaf)[]} nodes - nodes to be added
      * @param {number} depth - how much indentation is needed
      */
@@ -728,7 +728,7 @@ function render_manager() {
         let _new_html = "";
         for (const node of nodes) {
             const _class = node.uuid === current_selected_uuid ? `class="_selected"` : "";
-            _new_html += `<div ${_class} style="--depth: ${depth};" data-uuid="${node.uuid}">${node.name}</div>`;
+            _new_html += `<div ${_class} style="--depth: ${depth};" data-uuid="${node.uuid}">${escape_html(node.name)}</div>`;
 
             if (node?.child) {
                 _new_html += _drill(node.child, depth + 1);
@@ -837,12 +837,12 @@ async function render_editor(uuid = undefined) {
 
     // load current values
     // common
-    document.querySelector(`.editor_component[data-type="display"] > input`).value = node.name;
+    document.querySelector(`.editor_component[data-type="display"] > input`).value = escape_html(node.name);
     // tags
     update_tag_list(uuid);
     // exclusive
     if (type === "folder") {
-        document.querySelector(`.editor_component[data-type="desc"] > textarea`).value = node.note;
+        document.querySelector(`.editor_component[data-type="desc"] > textarea`).value = escape_html(node.note);
         document.querySelectorAll(`#editor_display_method > .radio_option`).forEach(_ => _.classList.remove("selected"));
         document.querySelector(`#editor_display_method > .radio_option[data-value="${node.display}"]`).classList.add("selected");
         document.querySelector(`#editor_display_method > .radio_option[data-value="array"]`).classList.toggle("disabled", !check_display_method(node));
