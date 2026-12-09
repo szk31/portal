@@ -1128,16 +1128,20 @@ doc_on("click", `.profile_omni[data-action="select"]`, n => {
 });
 
 doc_on("click", `.profile_icon`, async function(node) {
+    // check if import or export is activated
+    if (document.querySelectorAll(`.profile_icon_button.activated`).length) {
+        return;
+    }
     const uuid = node.closest(".profile_item").dataset.uuid;
     try {
         const blob = await prompt_image_blob();
         if (blob) {
             await set(`${key_icon_prefix}${uuid}`, blob);
+            render_profile();
         }
     } catch (err) {
         console.warn(err);
     }
-    render_profile();
 });
 
 doc_on("click", `#profile_container > :last-child`, async function() {

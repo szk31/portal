@@ -856,11 +856,6 @@ textarea {
     cursor: pointer;
 }
 
-
-
-
-
-
 #profile_eximport_container {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(9.6rem, 1fr));
@@ -913,11 +908,7 @@ textarea {
     mask-image: var(--icon-import);
 }
 
-#profile_export._expanded {
-    grid-area: 1 / 1 / 2 / 3;
-    width: 17.5rem;
-}
-
+#profile_export._expanded,
 #profile_import._expanded {
     grid-area: 1 / 1 / 2 / 3;
     width: 17.5rem;
