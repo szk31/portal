@@ -176,7 +176,6 @@ textarea {
     grid-template-columns: repeat(auto-fill, minmax(var(--array-icon-size), 1fr));
     justify-items: center;
     gap: 0 var(--gap);
-    height: calc(var(--array-icon-size) + var(--gap));
 }
 
 .masonry_link[data-name] {
@@ -199,13 +198,9 @@ textarea {
     font-weight: 700;
 }
 
-.masonry_link[data-uuid] {
-    height: var(--array-icon-size);
-}
-
 .masonry_link[data-uuid] > a:not(:has(.icon)) {
     aspect-ratio: 1 / 1;
-    height: 100%;
+    width: var(--array-icon-size);
     user-select: none;
 
     display: flex;
