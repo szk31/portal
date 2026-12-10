@@ -502,6 +502,20 @@ async function prompt_image_blob() {
     }
 }
 
+/**
+ * Encode a blob into json-safe Base64 string
+ * @param {Blob} blob 
+ * @returns {Promise<string>}
+ */
+async function blob_to_string(blob) {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+    });
+}
+
 //#endregion utility
 
 async function render_portal() {
@@ -1117,8 +1131,29 @@ doc_on("click", `.profile_omni[data-action="delete"]`, async function(node) {
         return;
     }
     const index = profiles.findIndex(p => p.uuid === uuid);
+
+    // get all using uuids
+    const child_uuids = new Set();
+
+    /**
+     * @param {(branch | leaf)[]} nodes 
+     */
+    function _drill(nodes) {
+        for (const node of nodes) {
+            if (typeof node?.url === "string") {
+                child_uuids.add(node.uuid);
+            } else {
+                _drill(node.child);
+            }
+        }
+    }
+
+    _drill(profiles[index].branches);
     profiles.splice(index, 1);
     await set(key_tree, profiles);
+    for (const child_uuid of [...child_uuids]) {
+        await del(`${key_icon_prefix}${child_uuid}`);
+    }
     render_profile();
 });
 
@@ -1168,7 +1203,7 @@ doc_on("click", `#profile_export:not(.activated)`, function(node) {
     document.querySelector(`#profile_export > :last-child`).innerHTML = "Export - Select Profile(s)";
     node.classList.add("_expanded", "activated");
     document.querySelector(`#profile_import`).classList.add("hidden");
-    document.querySelectorAll(`.profile_iconless_button`).forEach(n => n.classList.remove("hidden"));
+    document.querySelectorAll(`.profile_iconless_button, #profile_eximport_icon`).forEach(n => n.classList.remove("hidden"));
     update_eximport_commit_button();
 
     // update list
@@ -1184,74 +1219,140 @@ doc_on("click", `#profile_import:not(.activated)`, function(node) {
     document.querySelectorAll(`.profile_iconless_button`).forEach(n => n.classList.remove("hidden"));
 })
 
-doc_on("click", `#profile_eximport_json:not(.disabled)`, async function() {
+async function export_as_json() {
     /** @type {tree[]} */
     const profiles = await get(key_tree);
-    // export
-    if (document.querySelectorAll(`#profile_export.activated`).length) {
-        // gather ticked items
-        const selected = [...document.querySelectorAll(`.profile_omni[data-action="select"].selected`)].map(n => n.closest(`[data-uuid]`).dataset.uuid);
-        const export_json = profiles.filter(p => selected.some(uuid => p.uuid === uuid));
+    // gather ticked items
+    /** @type {stringp[]} */
+    const selected_profile_uuid = [...document.querySelectorAll(`.profile_omni[data-action="select"].selected`)].map(n => n.closest(`[data-uuid]`).dataset.uuid);
+    /** @type { {profiles: tree[], icons: { uuid: string, blob: string }[]} } */
+    const export_json = {
+        profiles: profiles.filter(p => selected_profile_uuid.some(uuid => p.uuid === uuid)),
+        icons: []
+    };
 
-        var data_str = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(export_json));
-        var download_node = document.createElement('a');
-        download_node.setAttribute("href", data_str);
-        download_node.setAttribute("download", `profile_export_${new Date().toISOString()}.json`);
-        document.body.appendChild(download_node);
-        download_node.click();
-        download_node.remove();
-    } else {
-        // import
-        const file = await new Promise((resolve, reject) => {
-            const input = document.createElement("input");
-            input.type = "file";
-            input.accept = ".json,application/json";
+    /** @type {Set<string>} */
+    const icon_uuid = new Set();
 
-            input.addEventListener("change", async () => {
-                const file = input.files?.[0];
-                if (!file) {
-                    reject(new Error("No file selected."));
-                    return;
-                }
-
-                try {
-                    resolve(JSON.parse(await file.text()));
-                } catch (err) {
-                    reject(new Error(`Could not parse the file as JSON: ${err.message}`));
-                }
-            }, { once: true });
-
-            input.click();
-        });
-
-        try {
-            const stat = {
-                success: 0,
-                existed: 0
-            };
-
-            for (const profile of file) {
-                if (profiles.find(p => p.uuid === profile.uuid)) {
-                    stat.existed++;
-                    continue;
-                }
-                profiles.push(profile);
-                stat.success++;
+    /**
+     * @param {(branch | leaf)[]} nodes 
+     */
+    function _drill(nodes) {
+        for (const node of nodes) {
+            if (typeof node?.url === "string") {
+                icon_uuid.add(node.uuid);
+            } else {
+                _drill(node.child);
             }
-
-            await set(key_tree, profiles);
-            alert(`Import finished.\n\n${stat.success} profile(s) suceeded.\n${stat.existed} profile(s) already exists.`);
-            render_profile();
-        } catch (err) {
-            alert(`That was not the correct file format, probably.`);
         }
     }
+
+    if (document.querySelectorAll(`#profile_eximport_icon.selected`).length) {
+        for (const profile of profiles) {
+            if (selected_profile_uuid.includes(profile.uuid)) {
+                _drill(profile.branches);
+                // the profile's icon
+                icon_uuid.add(profile.uuid);
+            }
+        }
+        for (const uuid of [...icon_uuid]) {
+            /** @type {Blob | undefined} */
+            const blob = await get(`${key_icon_prefix}${uuid}`);
+            if (!blob || !(blob instanceof Blob) || !blob.size) {
+                continue;
+            }
+            export_json.icons.push({
+                uuid: uuid,
+                blob: await blob_to_string(blob)
+            })
+        }
+    }
+
+    var data_str = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(export_json));
+    var download_node = document.createElement('a');
+    download_node.setAttribute("href", data_str);
+    download_node.setAttribute("download", `profile_export_${new Date().toISOString()}.json`);
+    document.body.appendChild(download_node);
+    download_node.click();
+    download_node.remove();
+}
+
+async function import_with_json() {
+    /** @type { {profiles: tree[], icons: { uuid: string, blob: string }[]} } */
+    const file = await new Promise((resolve, reject) => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = ".json,application/json";
+
+        input.addEventListener("change", async () => {
+            const file = input.files?.[0];
+            if (!file) {
+                reject(new Error("No file selected."));
+                return;
+            }
+
+            try {
+                resolve(JSON.parse(await file.text()));
+            } catch (err) {
+                reject(new Error(`Could not parse the file as JSON: ${err.message}`));
+            }
+        }, { once: true });
+
+        input.click();
+    });
+
+    /** @type {tree[]} */
+    const profiles = await get(key_tree);
+
+    try {
+        const stat = {
+            pf_success: 0,
+            pf_fail: 0,
+            icon: file.icons.length
+        };
+
+        for (const profile of file.profiles) {
+            if (profiles.find(p => p.uuid === profile.uuid)) {
+                stat.pf_fail++;
+                continue;
+            }
+            profiles.push(profile);
+            stat.pf_success++;
+        }
+
+        for (const icon of file.icons) {
+            const blob = await (await fetch(icon.blob)).blob();
+            await set(`${key_icon_prefix}${icon.uuid}`, blob);
+        }
+
+        await set(key_tree, profiles);
+        alert(`Import finished.\n\n${stat.pf_success} profile(s) suceeded.\n${stat.pf_fail} profile(s) already exists.\nAdded ${stat.icon} icon(s).`);
+        render_profile();
+    } catch (err) {
+        console.warn(err);
+        alert(`That was not the correct file format, probably.`);
+    }
+}
+
+doc_on("click", `#profile_eximport_json:not(.disabled)`, async function() {
+    // export
+    if (document.querySelectorAll(`#profile_export.activated`).length) {
+        await export_as_json();
+    } else {
+        // import
+        await import_with_json();
+    }
+    document.querySelector(`#profile_eximport_cancel`).click();
 });
+
+doc_on("click", `#profile_eximport_icon > .icon`, function(node) {
+    document.querySelector(`#profile_eximport_icon`).classList.toggle("selected");
+})
 
 doc_on("click", `#profile_eximport_cancel`, function() {
     document.querySelector(`#profile_export > :last-child`).innerHTML = "Export";
     document.querySelector(`#profile_import > :last-child`).innerHTML = "Import";
     document.querySelectorAll(`.profile_icon_button`).forEach(n => n.classList.remove("_expanded", "activated", "hidden"));
-    document.querySelectorAll(`.profile_iconless_button`).forEach(n => n.classList.add("hidden"));
+    document.querySelectorAll(`.profile_iconless_button, #profile_eximport_icon`).forEach(n => n.classList.add("hidden"));
     render_profile();
 });

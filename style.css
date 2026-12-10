@@ -783,12 +783,8 @@ textarea {
     aspect-ratio: 1 / 1;
     
     background: currentColor;
-    
-    mask-mode: alpha;
     mask-position: center;
     mask-size: 120%;
-    mask-repeat: no-repeat;
-
     cursor: pointer;
 }
 
@@ -805,11 +801,13 @@ textarea {
     mask-image: var(--icon-delete);
 }
 
-.profile_omni[data-action="select"] {
+.profile_omni[data-action="select"],
+#profile_eximport_icon > .icon {
     mask-image: var(--icon-checkbox);
 }
 
-.profile_omni[data-action="select"].selected {
+.profile_omni[data-action="select"].selected,
+#profile_eximport_icon.selected > .icon {
     mask-image: var(--icon-checkbox_checked);
 }
 
@@ -871,7 +869,7 @@ textarea {
     height: 2rem;
 }
 
-#profile_eximport_container > :not(.activated):not(.disabled):hover {
+#profile_eximport_container > :not(#profile_eximport_icon):not(.activated):not(.disabled):hover {
     outline-color: var(--accent);
     cursor: pointer;
 }
@@ -893,11 +891,7 @@ textarea {
     aspect-ratio: 1 / 1;
     
     background: currentColor;
-    
-    mask-mode: alpha;
     mask-position: center;
-    mask-size: cover;
-    mask-repeat: no-repeat;
 }
 
 #profile_export > .icon {
@@ -923,6 +917,11 @@ textarea {
 .profile_iconless_button {
     display: flex;
     align-items: center;
+}
+
+#profile_eximport_icon > .icon:hover {
+    background: var(--accent);
+    cursor: pointer;
 }
 
 /* #endregion profile */
