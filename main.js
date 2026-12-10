@@ -572,7 +572,7 @@ async function update_wallpaper(type) {
     }
 
     const url = URL.createObjectURL(blob);
-    document.querySelector(`#wallpaper`).innerHTML = `<image src="${url}"></image>`;
+    document.querySelector(`#wallpaper > img`).src = url;
     using_object_url.add(url);
     setTimeout(clear_object_url, 1000);
 }

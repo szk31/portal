@@ -61,3 +61,7 @@ Features that are not implemented yet.
 - Hide items with tag (per profile)
 - Video wallpaper
 - Mobile support
+
+## Credits
+
+- Icons: [Google Material Symbols](https://fonts.google.com/icons)
