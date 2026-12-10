@@ -146,6 +146,11 @@ textarea {
     height: 100%;
 }
 
+#wallpaper > img:not([src]),
+#wallpaper > img[src=""] {
+    display: none;
+}
+
 /* #region masonry*/
 
 #masonry {

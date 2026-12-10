@@ -710,12 +710,13 @@ async function render_portal() {
 }
 
 doc_on("click", "a", async function(node, e) {
-        const pathname = new URL(node.href).pathname;
-        if (!pathname.startsWith("/::")) {
+        const pathname = node.getAttribute('href');
+
+        if (!pathname?.startsWith('::')) {
             return;
         }
         e.preventDefault();
-        const comp_name = pathname.replace("/::", "");
+        const comp_name = pathname.replace("::", "");
         switch (comp_name) {
             case "setting": {
                 document.querySelectorAll(`#setting, #backdrop`).forEach(n => n.classList.remove("hidden"));
