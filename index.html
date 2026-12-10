@@ -18,9 +18,52 @@
         <link href="https://fonts.googleapis.com/css2?family=M+PLUS+1p&family=M+PLUS+2:wght@100..900&display=swap" rel="stylesheet">
     </head>
     <body>
+        <div id="wallpaper"></div>
         <div id="masonry" data-column></div>
         <div id="backdrop" class="hidden"></div>
-        <div id="setting" class="popup hidden"></div>
+        <div id="setting" class="popup hidden">
+            <div>Setting</div>
+            <div class="setting_region">Wallpaper</div>
+            <div class="setting_item">
+                <div>Type</div>
+                <div class="radio_container" data-option="wallpaper_type" data-count="2">
+                    <div class="radio_option selected" data-value="image">
+                        <div>Image</div>
+                    </div>
+                    <div class="radio_option disabled" data-value="video">
+                        <div>Video</div>
+                    </div>
+                </div>
+            </div>
+            <div class="setting_item">
+                <div>Media file</div>
+                <div data-option="wallpaper_media">
+                    <div id="setting_wallpaper_media_choose">Choose File</div>
+                    <div id="setting_wallpaper_media_clear">Clear</div>
+                </div>
+            </div>
+            <div class="setting_item">
+                <div>Display Mode</div>
+                <div class="radio_container" data-option="wallpaper_display" data-count="3">
+                    <div class="radio_option" data-value="contain">
+                        <div>Contain</div>
+                    </div>
+                    <div class="radio_option" data-value="cover">
+                        <div>Cover</div>
+                    </div>
+                    <div class="radio_option selected" data-value="fill">
+                        <div>Stretch</div>
+                    </div>
+                </div>
+            </div>
+            <div class="setting_item">
+                <div>Opacity</div>
+                <div data-option="wallpaper_opacity">
+                    <input type="range" value="40" min="0" max="100" step="1">
+                    <input type="number" value="40" min="0" max="100">
+                </div>
+            </div>
+        </div>
         <div id="manage" class="popup hidden">
             <div>Manager</div>
             <div id="manage_adder">

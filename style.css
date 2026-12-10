@@ -45,6 +45,10 @@ input:focus, textarea:focus {
     outline: 2px solid var(--accent);
 }
 
+input[type="range"] {
+    accent-color: var(--accent);
+}
+
 textarea {
     resize: none;
     height: 3.6rem;
@@ -90,6 +94,11 @@ textarea {
     justify-content: center;
 
     position: relative;
+
+    height: 2rem;
+    width: 6rem;
+    display: flex;
+    align-items: center;
 }
 
 .radio_option.selected {
@@ -125,6 +134,17 @@ textarea {
 }
 
 /* #endregion utility */
+
+#wallpaper {
+    position: absolute;
+    width: 100vw;
+    height: 100vh;
+}
+
+#wallpaper > img {
+    width: 100%;
+    height: 100%;
+}
 
 /* #region masonry*/
 
@@ -258,6 +278,85 @@ textarea {
 
 /* #endregion masonry*/
 
+/* #region setting */
+
+#setting {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 30rem;
+    max-width: 84vw;
+    height: 70vh;
+    overflow: scroll;
+    padding: 1.44rem;
+
+    background: var(--back-colour);
+    border-radius: 1.44rem;
+    outline: 4px solid var(--accent);
+}
+
+.setting_region {
+    font-size: 120%;
+    padding: 0.6rem 0 0.2rem 1.2rem;
+    border-bottom: 2px solid currentColor;
+    margin: 0.6rem 0.4rem;
+    width: 16rem;
+}
+
+.setting_item {
+    display: grid;
+    grid-template-columns: 33% 67%;
+
+    margin: 1rem 0;
+}
+
+.setting_item > :first-child {
+    display: flex;
+    align-items: center;
+    justify-content: end;
+    padding-right: 1.2rem;
+    min-height: 2rem;
+}
+
+[data-option="wallpaper_media"] {
+    display: flex;
+    gap: var(--gap);
+}
+
+[data-option="wallpaper_media"] > div {
+    display: flex;
+    align-items: center;
+
+    padding: 0.4rem 0.6rem;
+    border-radius: 0.4rem;
+    outline: 2px solid currentColor;
+}
+
+[data-option="wallpaper_media"] > div:hover {
+    outline-offset: -1px;
+    outline: 3px solid var(--accent);
+    cursor: pointer;
+}
+
+[data-option="wallpaper_opacity"] {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+}
+
+[data-option="wallpaper_opacity"] > [type="number"] {
+    width: 2.4rem;
+}
+
+[data-option="wallpaper_opacity"] > [type="range"] {
+    width: 12rem;
+    padding: 0;
+    outline: none;
+}
+
+/* #endregion setting */
+
 /* #region manager */
 
 #backdrop {
@@ -280,7 +379,7 @@ textarea {
     padding: 1.44em;
     background: var(--back-colour);
     border-radius: var(--gap);
-    outline: solid 4px var(--accent);
+    outline: 4px solid var(--accent);
 
     display: grid;
     grid-template-rows: auto auto 1fr;
@@ -623,13 +722,6 @@ textarea {
 
 /* #endregion tags */
 
-#editor_display_method > .radio_option{
-    height: 2rem;
-    width: 6rem;
-    display: flex;
-    align-items: center;
-}
-
 #editor_display_method .icon {
     background: currentColor;
     
@@ -735,7 +827,7 @@ textarea {
 
     background: var(--back-colour);
     border-radius: 0.6rem;
-    outline: 0.3rem solid var(--accent);
+    outline: 4px solid var(--accent);
     padding: 1.44rem;
 }
 

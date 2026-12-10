@@ -58,6 +58,10 @@ const key_tree = "__portal_tree";
 /** @description This stores the should-be loaded profile's UUID */
 const key_active_profile = "__portal_profile";
 const key_icon_prefix = "__portal_icon_";
+const key_wallpaper_prefix = "__portal_wallpaper_";
+
+// localstorage
+const key_setting_prefix = "__portal_setting_";
 
 // tags
 const new_item_tag = "  new";
@@ -99,6 +103,35 @@ window.onload = async () => {
     }
     tree = await fetch_tree();
     render_portal();
+
+    // load settings
+    await update_wallpaper();
+    document.querySelectorAll(`.setting_item [data-option]`).forEach(n => {
+        const option = n.dataset.option;
+        const key = `${key_setting_prefix}${option}`;
+        const val = ls(key);
+        const mode = val === "" ? "read" : "store";
+        if (n.querySelectorAll(`.radio_option`).length) {
+            // is a radio option setting
+            if (mode === "read") {
+                ls(key, n.querySelector(`.radio_option.selected`).dataset.value);
+            } else {
+                n.querySelector(`.radio_option[data-value="${val}"]`).click();
+            }
+        } else if (n.querySelectorAll(`input`).length) {
+            // is an input typed setting
+            if (mode === "read") {
+                ls(key, n.querySelector(`input`).value);
+            } else {
+                n.querySelector(`input`).value = val;
+                n.querySelector(`input`).dispatchEvent(new Event("input", {
+                    bubbles: true
+                }));
+            }
+        } else {
+            // doesnt have any, do nothing
+        }
+    });
 }
 
 window.onresize = render_portal;
@@ -436,11 +469,15 @@ function update_manage_move(uuid) {
     document.querySelector(`#manage_move_container > [data-value="down"]`).classList.toggle("disabled", index === parent_array.length - 1);
 }
 
-async function prompt_image_blob() {
-    const file = await new Promise((resolve) => {
+/**
+ * @param {"image/*" | "video/*"} type
+ * @return {Promise<blob>}
+ */
+async function prompt_file(type) {
+    return new Promise((resolve) => {
         const input = document.createElement("input");
         input.type = "file";
-        input.accept = "image/*";
+        input.accept = type;
         input.hidden = true;
         document.body.appendChild(input);
 
@@ -457,6 +494,10 @@ async function prompt_image_blob() {
 
         input.click();
     });
+}
+
+async function prompt_image_icon() {
+    const file = await prompt_file("image/*");
 
     if (!file) {
         return;
@@ -514,6 +555,26 @@ async function blob_to_string(blob) {
         reader.onerror = reject;
         reader.readAsDataURL(blob);
     });
+}
+
+/**
+ * @param {"image" | "video" | undefined} type 
+ */
+async function update_wallpaper(type) {
+    if (!type) {
+        type = ls(`${key_setting_prefix}wallpaper_type`);
+    }
+
+    const blob = await get(`${key_wallpaper_prefix}${type}`);
+
+    if (!blob) {
+        return;
+    }
+
+    const url = URL.createObjectURL(blob);
+    document.querySelector(`#wallpaper`).innerHTML = `<image src="${url}"></image>`;
+    using_object_url.add(url);
+    setTimeout(clear_object_url, 1000);
 }
 
 //#endregion utility
@@ -578,8 +639,6 @@ async function render_portal() {
         columns = Math.ceil((vw / vh) * 1.8);
     }
 
-    let node_id_issuer = 0;
-
     /**
      * @param {branch} node
      * @param {number} remain_depth
@@ -589,7 +648,7 @@ async function render_portal() {
     async function drill_branch(node, remain_depth, cur_depth = 0) {
         const use_list = node.display === "list";
         let _new_html = 
-        `<div class="masonry_block" data-block_id="${node_id_issuer++}" style="--remain-depth: ${remain_depth}; --cur-depth: ${cur_depth};">
+        `<div class="masonry_block" style="--remain-depth: ${remain_depth}; --cur-depth: ${cur_depth};">
             ${node.name ? `<div class="masonry_title">${escape_html(node.name)}</div>` : ""}
             ${node.note ? `<div class="masonry_note">${escape_html(node.note)}</div>` : ""}
             <div class="masonry_list ${use_list ? "_list" : "_array"}">`;
@@ -625,11 +684,11 @@ async function render_portal() {
             icon_html = await get_icon_by_uuid(node.uuid, is_profile ? node.name : undefined);
         }
 
-        const tooltip = (show_name || !do_array_tooltip) ? "" : ` data-name="${escape_html(node.name)}"`;
+        const tooltip = (do_array_tooltip && !show_name) ? ` data-name="${escape_html(node.name)}"` : "";
         const uuid = is_profile ? ` data-uuid="${node.uuid}"` : "";
 
         return (
-        `<div class="masonry_link" data-block_id="${node_id_issuer++}"${tooltip}${uuid}>
+        `<div class="masonry_link"${tooltip}${uuid}>
             <a href="${node.url}" target="${link_target}">
                 ${icon_html}
                 ${show_name ? `<span>${escape_html(node.name)}</span>` : ""}
@@ -686,6 +745,47 @@ doc_on("click", "a", async function(node, e) {
         }
     }
 );
+
+doc_on("click", `#setting_wallpaper_media_choose`, async function() {
+    /** @type {"image" | "video"} */
+    const type = document.querySelector(`.setting_item [data-option="wallpaper_type"] > .selected`).dataset.value;
+    const file = await prompt_file(`${type}/*`);
+    if (!file) {
+        return;
+    }
+    await set(`${key_wallpaper_prefix}${type}`, file);
+    update_wallpaper(type);
+});
+
+doc_on("click", `#setting_wallpaper_media_clear`, async function() {
+    if (!confirm(`Are you sure to remove the current wallpaper?`)) {
+        return;
+    }
+    const type = document.querySelector(`.setting_item [data-option="wallpaper_type"] > .selected`).dataset.value;
+    await del(`${key_wallpaper_prefix}${type}`);
+    document.querySelector("#wallpaper").innerHTML = "";
+})
+
+doc_on("click", `[data-option="wallpaper_display"] > .radio_option:not(.selected)`, function(node) {
+    document.querySelector(`[data-option="wallpaper_display"] > .selected`).classList.remove("selected");
+    node.classList.add("selected");
+    document.querySelector("#wallpaper > img").style.objectFit = node.dataset.value;
+    ls(`${key_setting_prefix}wallpaper_display`, node.dataset.value);
+});
+
+doc_on("input", `[data-option="wallpaper_opacity"] > [type="number"]`, function(node) {
+    const val = node.value;
+    document.querySelector(`[data-option="wallpaper_opacity"] > [type="range"]`).value = val;
+    document.querySelector("#wallpaper").style.opacity = `${val}%`;
+    ls(`${key_setting_prefix}wallpaper_opacity`, val);
+});
+
+doc_on("input", `[data-option="wallpaper_opacity"] > [type="range"]`, function(node) {
+    const val = node.value;
+    document.querySelector(`[data-option="wallpaper_opacity"] > [type="number"]`).value = val;
+    document.querySelector("#wallpaper").style.opacity = `${val}%`;
+    ls(`${key_setting_prefix}wallpaper_opacity`, val);
+});
 
 function manager_update_selected() {
     /** @type {string} 
@@ -1047,7 +1147,7 @@ doc_on("click", `#editor_icon_fetch`, async function() {
 
 doc_on("click", `#editor_icon_upload`, async function() {
     const uuid = document.querySelector("#manage_main").dataset.selected;
-    const blob = await prompt_image_blob();
+    const blob = await prompt_image_icon();
     if (blob) {
         await set(`${key_icon_prefix}${uuid}`, blob);
         render_editor();
@@ -1169,7 +1269,7 @@ doc_on("click", `.profile_icon`, async function(node) {
     }
     const uuid = node.closest(".profile_item").dataset.uuid;
     try {
-        const blob = await prompt_image_blob();
+        const blob = await prompt_image_icon();
         if (blob) {
             await set(`${key_icon_prefix}${uuid}`, blob);
             render_profile();
