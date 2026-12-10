@@ -1,44 +1,63 @@
 # Portal
 
-This is an overall aim of the repo. some features have lower priority and aren't implemented yet.
+A customisable personal link portal built with vanilla JavaScript.
 
----
+Portal lets you organise your frequently used websites into a customisable folder structure,  
+with support for multiple profiles, custom icons, and wallpaper.
 
-Most things are cutomisable. Including:
+## Features
 
-- Links (obviously)
-- Sites' display name
-- Sites' icons
-- CSS variables
-- Font family
-- Background (colour or image)
+- Customisable links
+  - Set display names, URLs, and icons.
+  - Organise links into folders.
+  - Reorder folders and links.
+- Profiles
+  - Maintain separate sets of links and folder structures.
+  - Switch between profiles.
+- Customisation
+  - Custom site icons.
+  - Custom wallpaper.
+  - Wallpaper display modes and opacity settings.
+- Data management
+  - Automatic local persistence.
+  - Export and import portal data using JSON.
+  - Imported icons are restored when available.
 
-> Note: should be an option to fetch latest icon if not custom.
+## Storage
 
----
+Portal uses browser storage to persist data locally.
 
-Data management:
+| Data | Storage |
+| --- | --- |
+| Profiles, links and folder structure | IndexedDB |
+| Site icons | IndexedDB |
+| Wallpaper | IndexedDB |
+| General settings | LocalStorage |
 
-- Links and structure: index DB
-- Sites icon: index DB
-- Wallpaper: index DB
-- General settings: local storage
+Profiles are independent of wallpaper settings.  
+The wallpaper is shared across all profiles and is not included in profile exports.
 
-Support export and import via json, where `links and structure` and `site icon` will be included.
+Exported JSON files include links and folder structures.  
+Site icons can optionally be included using the Include icons checkbox during export.  
+During import, icons are restored automatically when included in the imported file.
 
-> Note: maybe will provide option to exclude icon.
+## Compatibility
 
-May have a 3rd party server to act as middle man for some "share settings via 6-digit code" things later.
+- Primarily designed for desktop use.
+- Tested on Firefox and Chromium-based browsers.
+- Safari and other browsers are not officially tested.
 
----
+## Notes
 
-Target:
+- Changes are committed automatically.
+- The displayed grid is refreshed when the Manager-Editor is closed.
+- Data is stored locally in the browser. Clearing browser data may remove stored portal data.
 
-Both desktop and mobile. Desktop will be baseline and mobile support will be added later.
-I'm only willing to test this on firefox and chromium based browsers. If something doesn't work on safari or IE, idc.
+## Planned Features
 
----
+Features that are not implemented yet.
 
-Note:
-
-Changes are committed instantly, grid display is updated once Manager-Editor is closed. 
+- Customisable CSS variables
+- Hide items with tag (per profile)
+- Video wallpaper
+- Mobile support
