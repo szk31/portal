@@ -636,7 +636,7 @@ async function render_portal() {
         const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
         const vh = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0);
         // yes, magic number
-        columns = Math.ceil((vw / vh) * 1.8);
+        columns = Math.round((vw / vh) * 2.1);
     }
 
     /**

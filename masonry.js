@@ -25,11 +25,11 @@ function masonry(selector, column_count) {
     // get block width
     /** @type {HTMLElement} */
     const container = document.querySelector(selector);
-    const block_width = (container.getBoundingClientRect().width) / column_count;
+    const block_width = (container.getBoundingClientRect().width - gap) / column_count;
 
     // set parent position
     container.style.position = "relative";
-    container.style.setProperty("--max_width", `${block_width - gap}px`);
+    container.style.setProperty("--max_width", `${block_width}px`);
 
     // get items
     /** @type {NodeListOf<HTMLElement>} */
@@ -53,8 +53,8 @@ function masonry(selector, column_count) {
         columns[min_column].height += ele.getBoundingClientRect().height;
         columns[min_column].count++;
     }
-    // add gap at the bottom of the container
-    container.style.height = `${Math.max(...columns.map(x => x.height + x.count * gap)) + gap}px`;
+    // add an element at the bottom for gap
+    container.innerHTML += `<div style="position: absolute; height: ${gap}px; width: 1px; top: ${Math.max(...columns.map(x => x.height + x.count * gap))}px"></div>`;
 }
 
 export { masonry };

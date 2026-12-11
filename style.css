@@ -155,6 +155,9 @@ textarea {
 
 #masonry {
     width: 100%;
+    height: 100vh;
+    max-height: 100vh;
+    overflow: scroll;
 }
 
 #masonry > .masonry_block {
@@ -283,6 +286,15 @@ textarea {
 
 /* #endregion masonry*/
 
+#backdrop {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 100vw;
+    background: var(--block-back-colour);
+}
+
 /* #region setting */
 
 #setting {
@@ -363,15 +375,6 @@ textarea {
 /* #endregion setting */
 
 /* #region manager */
-
-#backdrop {
-    position: absolute;
-    top: -100vh;
-    left: -100vw;
-    height: 300vh;
-    width: 300vw;
-    background: var(--block-back-colour);
-}
 
 #manage {
     position: absolute;
