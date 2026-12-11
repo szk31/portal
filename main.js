@@ -110,7 +110,7 @@ window.onload = async () => {
         const option = n.dataset.option;
         const key = `${key_setting_prefix}${option}`;
         const val = ls(key);
-        const mode = val === "" ? "read" : "store";
+        const mode = val ? "store" : "read";
         if (n.querySelectorAll(`.radio_option`).length) {
             // is a radio option setting
             if (mode === "read") {
@@ -710,9 +710,9 @@ async function render_portal() {
 }
 
 doc_on("click", "a", async function(node, e) {
-        const pathname = node.getAttribute('href');
+        const pathname = node.getAttribute("href");
 
-        if (!pathname?.startsWith('::')) {
+        if (!pathname?.startsWith("::")) {
             return;
         }
         e.preventDefault();
