@@ -557,6 +557,7 @@ async function blob_to_string(blob) {
     });
 }
 
+let wallpaper_video_url = null;
 /**
  * @param {"image" | "video" | undefined} type 
  */
@@ -572,9 +573,26 @@ async function update_wallpaper(type) {
     }
 
     const url = URL.createObjectURL(blob);
-    document.querySelector(`#wallpaper > img`).src = url;
-    using_object_url.add(url);
-    setTimeout(clear_object_url, 1000);
+    switch (type) {
+        case "image": {
+            document.querySelector(`#wallpaper`).innerHTML = `<img src="${url}">`;
+            using_object_url.add(url);
+            setTimeout(clear_object_url, 1000);
+            break;
+        }
+        case "video": {
+            if (wallpaper_video_url) {
+                URL.revokeObjectURL(wallpaper_video_url);
+            }
+            wallpaper_video_url = url;
+            document.querySelector(`#wallpaper`).innerHTML = 
+            `<video autoplay loop muted playsinline>
+                <source src="${url}" type="video/mp4">
+            </video>`;
+            break;
+        }
+    }
+
 }
 
 //#endregion utility
@@ -747,6 +765,12 @@ doc_on("click", "a", async function(node, e) {
     }
 );
 
+doc_on("click", `[data-option="wallpaper_type"] > .radio_option:not(.selected)`, function(node) {
+    document.querySelector(`[data-option="wallpaper_type"] > .selected`).classList.remove("selected");
+    node.classList.add("selected");
+    ls(`${key_setting_prefix}wallpaper_type`, node.dataset.value);
+});
+
 doc_on("click", `#setting_wallpaper_media_choose`, async function() {
     /** @type {"image" | "video"} */
     const type = document.querySelector(`.setting_item [data-option="wallpaper_type"] > .selected`).dataset.value;
@@ -765,12 +789,12 @@ doc_on("click", `#setting_wallpaper_media_clear`, async function() {
     const type = document.querySelector(`.setting_item [data-option="wallpaper_type"] > .selected`).dataset.value;
     await del(`${key_wallpaper_prefix}${type}`);
     document.querySelector("#wallpaper").innerHTML = "";
-})
+});
 
 doc_on("click", `[data-option="wallpaper_display"] > .radio_option:not(.selected)`, function(node) {
     document.querySelector(`[data-option="wallpaper_display"] > .selected`).classList.remove("selected");
     node.classList.add("selected");
-    document.querySelector("#wallpaper > img").style.objectFit = node.dataset.value;
+    document.querySelector("#wallpaper").dataset.object_fit = node.dataset.value;
     ls(`${key_setting_prefix}wallpaper_display`, node.dataset.value);
 });
 
