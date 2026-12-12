@@ -134,7 +134,10 @@ window.onload = async () => {
     });
 }
 
-window.onresize = render_portal;
+window.onresize = async () => {
+    await render_portal();
+    await check_wallpaper_video_playback();
+}
 
 let image_error_reload_flag = false;
 document.addEventListener("error", async (e) => {
@@ -593,6 +596,31 @@ async function update_wallpaper(type) {
         }
     }
 
+}
+
+/**
+ * Check if the video wallpaper is playing correctly; if not, reload it.
+ * @returns {Promise<void>}
+ */
+async function check_wallpaper_video_playback() {
+    const video = document.querySelector(`#wallpaper > video`);
+    if (!video || document.hidden) {
+        return;
+    }
+
+    const before = video.getVideoPlaybackQuality().totalVideoFrames;
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    if (document.hidden) {
+        return;
+    }
+
+    const after = video.getVideoPlaybackQuality().totalVideoFrames;
+
+    if (before === after) {
+        await update_wallpaper("video");
+    }
 }
 
 //#endregion utility
