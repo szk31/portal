@@ -625,6 +625,8 @@ async function check_wallpaper_video_playback() {
 
 //#endregion utility
 
+//#region portal
+
 async function render_portal() {
     // get profile items
     /** @type {tree[]} */
@@ -793,6 +795,10 @@ doc_on("click", "a", async function(node, e) {
     }
 );
 
+//#endregion portal
+
+//#region setting
+
 doc_on("click", `[data-option="wallpaper_type"] > .radio_option:not(.selected)`, function(node) {
     document.querySelector(`[data-option="wallpaper_type"] > .selected`).classList.remove("selected");
     node.classList.add("selected");
@@ -839,6 +845,44 @@ doc_on("input", `[data-option="wallpaper_opacity"] > [type="range"]`, function(n
     document.querySelector("#wallpaper").style.opacity = `${val}%`;
     ls(`${key_setting_prefix}wallpaper_opacity`, val);
 });
+
+doc_on("click", `[data-option="wallpaper_hide_ui"] > .radio_option:not(.selected)`, function(node) {
+    document.querySelector(`[data-option="wallpaper_hide_ui"] > .selected`).classList.remove("selected");
+    node.classList.add("selected");
+    ls(`${key_setting_prefix}wallpaper_hide_ui`, node.dataset.value);
+    check_idle_state();
+});
+
+let is_focused = true;
+let is_hovering = true;
+
+function check_idle_state() {
+    const should_hide = ls(`${key_setting_prefix}wallpaper_hide_ui`) === "true" && !is_focused && !is_hovering;
+    document.querySelector(`#masonry`).classList.toggle("transparent", should_hide);
+    document.querySelector(`#wallpaper`).classList.toggle("portal_hidden", should_hide);
+}
+
+window.addEventListener("focus", () => {
+    is_focused = true;
+    check_idle_state();
+});
+
+window.addEventListener("blur", () => {
+    is_focused = false;
+    check_idle_state();
+});
+
+document.addEventListener("mouseenter", () => {
+    is_hovering = true;
+    check_idle_state();
+});
+
+document.addEventListener("mouseleave", () => {
+    is_hovering = false;
+    check_idle_state();
+});
+
+//#endregion setting
 
 function manager_update_selected() {
     /** @type {string} 

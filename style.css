@@ -140,6 +140,11 @@ textarea {
     position: absolute;
     width: 100vw;
     height: 100vh;
+    transition: opacity 500ms ease;
+}
+
+#wallpaper.portal_hidden {
+    opacity: 100% !important;
 }
 
 #wallpaper[data-object_fit="contain"] > * {
@@ -171,6 +176,7 @@ textarea {
     height: 100vh;
     max-height: 100vh;
     overflow: scroll;
+    transition: opacity 500ms ease;
 }
 
 #masonry > .masonry_block {
