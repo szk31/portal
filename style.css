@@ -381,7 +381,7 @@ textarea {
     gap: var(--gap);
 }
 
-[data-option="wallpaper_opacity"] > [type="number"] {
+[data-option] > [type="number"] {
     width: 2.4rem;
 }
 
@@ -389,6 +389,15 @@ textarea {
     width: 12rem;
     padding: 0;
     outline: none;
+}
+
+.setting_item > [data-option]:has(.setting_inline_note) {
+    display: flex;
+    align-items: center;
+}
+
+.setting_inline_note {
+    padding-left: 0.6rem;
 }
 
 /* #endregion setting */

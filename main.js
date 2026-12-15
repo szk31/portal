@@ -51,8 +51,6 @@ import { masonry } from './masonry.js';
 //#region variable
 
 // idb
-/** @description This stores the override of how many columns there should be, default 0 (auto) */
-const key_masonry_col = "__portal_column";
 /** @description This stores all profiles of their tree */
 const key_tree = "__portal_tree";
 /** @description This stores the should-be loaded profile's UUID */
@@ -677,10 +675,9 @@ async function render_portal() {
     const render_tree = [system_block, ...tree];
 
     // calculate column when needed
-    /** @type {number | undefined} */
-    let columns = await get(key_masonry_col);
-    if (columns === undefined) {
-        // either no property (undefined) or not set (empty string)
+    let columns = Number(ls(`${key_setting_prefix}portal_columns`));
+    if (isNaN(columns) || columns === 0) {
+        // either no property (NaN) or auto (0, default)
         const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
         const vh = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0);
         // yes, magic number
@@ -803,6 +800,7 @@ doc_on("click", `[data-option="wallpaper_type"] > .radio_option:not(.selected)`,
     document.querySelector(`[data-option="wallpaper_type"] > .selected`).classList.remove("selected");
     node.classList.add("selected");
     ls(`${key_setting_prefix}wallpaper_type`, node.dataset.value);
+    update_wallpaper(node.dataset.value);
 });
 
 doc_on("click", `#setting_wallpaper_media_choose`, async function() {
@@ -881,6 +879,11 @@ document.addEventListener("mouseleave", () => {
     is_hovering = false;
     check_idle_state();
 });
+
+doc_on("input", `[data-option="portal_columns"] > input`, function(node) {
+    const val = node.value;
+    ls(`${key_setting_prefix}portal_columns`, val);
+})
 
 //#endregion setting
 
