@@ -103,7 +103,6 @@ window.onload = async () => {
     render_portal();
 
     // load settings
-    await update_wallpaper();
     document.querySelectorAll(`.setting_item [data-option]`).forEach(n => {
         const option = n.dataset.option;
         const key = `${key_setting_prefix}${option}`;
@@ -130,6 +129,10 @@ window.onload = async () => {
             // doesnt have any, do nothing
         }
     });
+    // load wallpaper only if its image (video is loaded above)
+    if (ls(`${key_setting_prefix}wallpaper_type`) === "image") {
+        await update_wallpaper();
+    }
 }
 
 window.onresize = async () => {
@@ -574,6 +577,10 @@ async function update_wallpaper(type) {
     }
 
     const url = URL.createObjectURL(blob);
+    if (wallpaper_video_url) {
+        URL.revokeObjectURL(wallpaper_video_url);
+        wallpaper_video_url = null;
+    }
     switch (type) {
         case "image": {
             document.querySelector(`#wallpaper`).innerHTML = `<img src="${url}">`;
@@ -582,9 +589,6 @@ async function update_wallpaper(type) {
             break;
         }
         case "video": {
-            if (wallpaper_video_url) {
-                URL.revokeObjectURL(wallpaper_video_url);
-            }
             wallpaper_video_url = url;
             document.querySelector(`#wallpaper`).innerHTML = 
             `<video autoplay loop muted playsinline>
@@ -796,11 +800,29 @@ doc_on("click", "a", async function(node, e) {
 
 //#region setting
 
-doc_on("click", `[data-option="wallpaper_type"] > .radio_option:not(.selected)`, function(node) {
-    document.querySelector(`[data-option="wallpaper_type"] > .selected`).classList.remove("selected");
+doc_on("click", `[data-option] > .radio_option:not(.selected)`, function(node) {
+    const option = node.closest(`[data-option]`).dataset.option;
+    const value = node.dataset.value;
+
+    document.querySelectorAll(`[data-option="${option}"] > .selected`).forEach(n => n.classList.remove("selected"));
     node.classList.add("selected");
-    ls(`${key_setting_prefix}wallpaper_type`, node.dataset.value);
-    update_wallpaper(node.dataset.value);
+    ls(`${key_setting_prefix}${option}`, value);
+
+    switch(option) {
+        case "wallpaper_type": {
+            update_wallpaper(value);
+            break;
+        }
+        case "wallpaper_display": {
+            document.querySelector("#wallpaper").dataset.object_fit = value;
+            break;
+        }
+        case "wallpaper_hide_ui": {
+            check_idle_state();
+            break;
+        }
+    }
+
 });
 
 doc_on("click", `#setting_wallpaper_media_choose`, async function() {
@@ -823,13 +845,6 @@ doc_on("click", `#setting_wallpaper_media_clear`, async function() {
     document.querySelector("#wallpaper").innerHTML = "";
 });
 
-doc_on("click", `[data-option="wallpaper_display"] > .radio_option:not(.selected)`, function(node) {
-    document.querySelector(`[data-option="wallpaper_display"] > .selected`).classList.remove("selected");
-    node.classList.add("selected");
-    document.querySelector("#wallpaper").dataset.object_fit = node.dataset.value;
-    ls(`${key_setting_prefix}wallpaper_display`, node.dataset.value);
-});
-
 doc_on("input", `[data-option="wallpaper_opacity"] > [type="number"]`, function(node) {
     const val = node.value;
     document.querySelector(`[data-option="wallpaper_opacity"] > [type="range"]`).value = val;
@@ -844,41 +859,46 @@ doc_on("input", `[data-option="wallpaper_opacity"] > [type="range"]`, function(n
     ls(`${key_setting_prefix}wallpaper_opacity`, val);
 });
 
-doc_on("click", `[data-option="wallpaper_hide_ui"] > .radio_option:not(.selected)`, function(node) {
-    document.querySelector(`[data-option="wallpaper_hide_ui"] > .selected`).classList.remove("selected");
-    node.classList.add("selected");
-    ls(`${key_setting_prefix}wallpaper_hide_ui`, node.dataset.value);
-    check_idle_state();
-});
-
-let is_focused = true;
-let is_hovering = true;
+const _wallpaper_hide_ui = {
+    is_focused: true,
+    is_hovering: true,
+    last_result: undefined
+};
 
 function check_idle_state() {
-    const should_hide = ls(`${key_setting_prefix}wallpaper_hide_ui`) === "true" && !is_focused && !is_hovering;
+    const should_hide = ls(`${key_setting_prefix}wallpaper_hide_ui`) === "true" && 
+                        !_wallpaper_hide_ui.is_focused && !_wallpaper_hide_ui.is_hovering;
+    if (should_hide === _wallpaper_hide_ui.last_result) {
+        return;
+    }
+    _wallpaper_hide_ui.last_result = should_hide;
     document.querySelector(`#masonry`).classList.toggle("transparent", should_hide);
     document.querySelector(`#wallpaper`).classList.toggle("portal_hidden", should_hide);
 }
 
-window.addEventListener("focus", () => {
-    is_focused = true;
+window.addEventListener("focus", async () => {
+    _wallpaper_hide_ui.is_focused = true;
     check_idle_state();
+    check_wallpaper_video_playback();
+    setTimeout(check_wallpaper_video_playback, 500);
 });
 
 window.addEventListener("blur", () => {
-    is_focused = false;
+    _wallpaper_hide_ui.is_focused = false;
     check_idle_state();
 });
 
 document.addEventListener("mouseenter", () => {
-    is_hovering = true;
+    _wallpaper_hide_ui.is_hovering = true;
     check_idle_state();
 });
 
 document.addEventListener("mouseleave", () => {
-    is_hovering = false;
+    _wallpaper_hide_ui.is_hovering = false;
     check_idle_state();
 });
+
+document.addEventListener("visible hidden prerender", check_wallpaper_video_playback);
 
 doc_on("input", `[data-option="portal_columns"] > input`, function(node) {
     const val = node.value;
