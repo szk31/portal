@@ -562,6 +562,7 @@ async function blob_to_string(blob) {
 }
 
 let wallpaper_video_url = null;
+let check_wallpaper_interval;
 /**
  * @param {"image" | "video" | undefined} type 
  */
@@ -570,6 +571,7 @@ async function update_wallpaper(type) {
         type = ls(`${key_setting_prefix}wallpaper_type`);
     }
 
+    /** @type {Blob | undefined} */
     const blob = await get(`${key_wallpaper_prefix}${type}`);
 
     if (!blob) {
@@ -580,6 +582,7 @@ async function update_wallpaper(type) {
     if (wallpaper_video_url) {
         URL.revokeObjectURL(wallpaper_video_url);
         wallpaper_video_url = null;
+        clearInterval(check_wallpaper_interval);
     }
     switch (type) {
         case "image": {
@@ -594,7 +597,14 @@ async function update_wallpaper(type) {
             `<video autoplay loop muted playsinline>
                 <source src="${url}" type="video/mp4">
             </video>`;
+            setTimeout(() => {
+                check_wallpaper_interval = setInterval(check_wallpaper_video_playback, 1000);
+            }, 2000);
             break;
+        }
+        default: {
+            // cant imagine what can lead here but just in case
+            URL.revokeObjectURL(url);
         }
     }
 
@@ -879,8 +889,6 @@ function check_idle_state() {
 window.addEventListener("focus", async () => {
     _wallpaper_hide_ui.is_focused = true;
     check_idle_state();
-    check_wallpaper_video_playback();
-    setTimeout(check_wallpaper_video_playback, 500);
 });
 
 window.addEventListener("blur", () => {
@@ -897,8 +905,6 @@ document.addEventListener("mouseleave", () => {
     _wallpaper_hide_ui.is_hovering = false;
     check_idle_state();
 });
-
-document.addEventListener("visible hidden prerender", check_wallpaper_video_playback);
 
 doc_on("input", `[data-option="portal_columns"] > input`, function(node) {
     const val = node.value;
