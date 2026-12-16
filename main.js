@@ -452,20 +452,38 @@ function clear_object_url() {
 }
 
 /**
- * Update the position and state of the move up and down button. 
+ * Update the controller's position to follow the actual node.
+ * @param {string?} uuid 
+ */
+function update_manage_move_position(uuid) {
+    if (!uuid) {
+        uuid = document.querySelector("#manage_main").dataset.selected;
+    }
+    const controller = document.querySelector(`#manage_move_container`);
+    const node_rect = document.querySelector(`#manage_main > [data-uuid="${uuid}"]`).getBoundingClientRect();
+    const main_rect = document.querySelector(`#manage_main`).getBoundingClientRect();
+    const off_screen = (node_rect.bottom - node_rect.height * 0.5 < main_rect.top) ||
+                       (node_rect.top    + node_rect.height * 0.5 > main_rect.bottom);
+    controller.classList.toggle("hidden", off_screen);
+    if (off_screen) {
+        return;
+    }
+    const manager_rect = document.querySelector(`#manage`).getBoundingClientRect();
+    controller.style.top = `${-manager_rect.top + node_rect.top + node_rect.height * 0.5}px`;
+    controller.style.left = `${-manager_rect.left + node_rect.left}px`;
+}
+
+/**
+ * Update the state of the move up and down button. 
  * @param {string} uuid 
  */
 function update_manage_move(uuid) {
-    const node_rect = document.querySelector(`#manage_main > [data-uuid="${uuid}"]`).getBoundingClientRect();
-    // move manage_move arrows
-    const manager_rect = document.querySelector(`#manage`).getBoundingClientRect();
     const controller = document.querySelector(`#manage_move_container`);
-    controller.style.top = `${-manager_rect.top + node_rect.top + node_rect.height * 0.5}px`;
-    controller.style.left = `${-manager_rect.left + node_rect.left}px`;
     controller.classList.toggle("hidden", uuid === "root");
     if (uuid === "root") {
         return;
     }
+    update_manage_move_position(uuid);
     // check if the button can be pressed
     const parent_array = get_uuid_parent_array(uuid);
     const index = parent_array.findIndex(n => n.uuid === uuid);
@@ -913,6 +931,8 @@ doc_on("input", `[data-option="portal_columns"] > input`, function(node) {
 
 //#endregion setting
 
+//#region manager
+
 function manager_update_selected() {
     /** @type {string} 
      * @description the UUID of the selected item/folder */
@@ -1043,6 +1063,12 @@ doc_on("click", `#manage_main > :not(._selected)`, (node) => {
     update_manage_move(uuid);
 });
 
+document.addEventListener("scroll", (e) => {
+    if (e.target.id === "manage_main") {
+        update_manage_move_position();
+    }
+}, true);
+
 doc_on("click", `#manage_move_container > :not(.disabled)`, function(node) {
     const uuid = document.querySelector("#manage_main").dataset.selected;
     const arr = get_uuid_parent_array(uuid);
@@ -1053,6 +1079,8 @@ doc_on("click", `#manage_move_container > :not(.disabled)`, function(node) {
     render_manager();
     update_manage_move(uuid);
 });
+
+//#endregion manager
 
 /**
  * @param {string?} uuid 
