@@ -5,6 +5,21 @@
  */
 
 /**
+ * @param {string} var_name 
+ * @param {HTMLElement} ele 
+ * @returns {number}
+ */
+function get_css_var_in_pixel(var_name, ele = document.documentElement) {
+    const temp = document.createElement("div");
+    // set a length property to the variable
+    temp.style.maxWidth = `var(${var_name})`;
+    ele.appendChild(temp);
+    const px = parseFloat(getComputedStyle(temp).maxWidth) || 10;
+    ele.removeChild(temp);
+    return px;
+}
+
+/**
  * @param {string} selector 
  * @param {number} column_count 
  */
@@ -20,7 +35,7 @@ function masonry(selector, column_count) {
     }
 
     // get grid gap
-    const gap = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--gap"));
+    const gap = get_css_var_in_pixel("--gap");
 
     // get block width
     /** @type {HTMLElement} */

@@ -23,62 +23,95 @@
         <div id="backdrop" class="hidden"></div>
         <div id="setting" class="popup hidden">
             <div>Setting</div>
-            <div class="setting_region">Portal</div>
-            <div class="setting_item">
-                <div>Columns</div>
-                <div data-option="portal_columns">
-                    <input type="number" value="0" min="0" max="10">
-                    <span class="setting_inline_note">(0 for auto)</span>
-                </div>
-            </div>
-            <div class="setting_region">Wallpaper</div>
-            <div class="setting_item">
-                <div>Type</div>
-                <div class="radio_container" data-option="wallpaper_type" data-count="2">
-                    <div class="radio_option selected" data-value="image">
-                        <div>Image</div>
-                    </div>
-                    <div class="radio_option" data-value="video">
-                        <div>Video</div>
+            <div class="inner_padding">
+                <div class="setting_region">Portal</div>
+                <div class="setting_item">
+                    <div>Columns</div>
+                    <div data-option="portal_columns">
+                        <input type="number" value="0" min="0" max="10">
+                        <span class="setting_inline_note">(0 for auto)</span>
                     </div>
                 </div>
-            </div>
-            <div class="setting_item">
-                <div>Media file</div>
-                <div data-option="wallpaper_media">
-                    <div id="setting_wallpaper_media_choose">Choose File</div>
-                    <div id="setting_wallpaper_media_clear">Clear</div>
-                </div>
-            </div>
-            <div class="setting_item">
-                <div>Display Mode</div>
-                <div class="radio_container" data-option="wallpaper_display" data-count="3">
-                    <div class="radio_option" data-value="contain">
-                        <div>Contain</div>
-                    </div>
-                    <div class="radio_option" data-value="cover">
-                        <div>Cover</div>
-                    </div>
-                    <div class="radio_option selected" data-value="fill">
-                        <div>Stretch</div>
+                <div class="setting_region">Wallpaper</div>
+                <div class="setting_item">
+                    <div>Type</div>
+                    <div class="radio_container" data-option="wallpaper_type" data-count="2">
+                        <div class="radio_option selected" data-value="image">
+                            <div>Image</div>
+                        </div>
+                        <div class="radio_option" data-value="video">
+                            <div>Video</div>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="setting_item">
-                <div>Opacity</div>
-                <div data-option="wallpaper_opacity">
-                    <input type="range" value="100" min="0" max="100" step="1">
-                    <input type="number" value="100" min="0" max="100">
-                </div>
-            </div>
-            <div class="setting_item">
-                <div>Hide UI on Idle</div>
-                <div class="radio_container" data-option="wallpaper_hide_ui" data-count="2">
-                    <div class="radio_option" data-value="true">
-                        <div>Do</div>
+                <div class="setting_item">
+                    <div>Media file</div>
+                    <div data-option="wallpaper_media">
+                        <div id="setting_wallpaper_media_choose">Choose File</div>
+                        <div id="setting_wallpaper_media_clear">Clear</div>
                     </div>
-                    <div class="radio_option selected" data-value="false">
-                        <div>Do Not</div>
+                </div>
+                <div class="setting_item">
+                    <div>Display Mode</div>
+                    <div class="radio_container" data-option="wallpaper_display" data-count="3">
+                        <div class="radio_option" data-value="contain">
+                            <div>Contain</div>
+                        </div>
+                        <div class="radio_option" data-value="cover">
+                            <div>Cover</div>
+                        </div>
+                        <div class="radio_option selected" data-value="fill">
+                            <div>Stretch</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="setting_item">
+                    <div>Opacity</div>
+                    <div data-option="wallpaper_opacity">
+                        <input type="range" value="100" min="0" max="100" step="1">
+                        <input type="number" value="100" min="0" max="100">
+                    </div>
+                </div>
+                <div class="setting_item">
+                    <div>Hide UI on Idle</div>
+                    <div class="radio_container" data-option="wallpaper_hide_ui" data-count="2">
+                        <div class="radio_option" data-value="true">
+                            <div>Do</div>
+                        </div>
+                        <div class="radio_option selected" data-value="false">
+                            <div>Do Not</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="setting_region">Variables</div>
+                <div class="setting_item">
+                    <div>Font Size</div>
+                    <div data-option="css_font-size" data-unit="px">
+                        <input type="number" class="long" value="16" min="1" max="99" placeholder="16">
+                    </div>
+                </div>
+                <div class="setting_item">
+                    <div>Mobile Ratio</div>
+                    <div data-option="css_font-ratio">
+                        <input type="number" class="long" value="1.8" min="1" max="9.9" step="0.1" placeholder="1.8">
+                    </div>
+                </div>
+                <div class="setting_item">
+                    <div>Gap</div>
+                    <div data-option="css_gap" data-unit="rem">
+                        <input type="number" class="long" value="0.6" min="0.1" max="2" step="0.05" placeholder="0.6">
+                    </div>
+                </div>
+                <div class="setting_item">
+                    <div>Indentation</div>
+                    <div data-option="css_indentation" data-unit="rem">
+                        <input type="number" class="long" value="1.6" min="0.1" max="4" step="0.1" placeholder="1.6">
+                    </div>
+                </div>
+                <div class="setting_item">
+                    <div>Array icon Size</div>
+                    <div data-option="css_array-icon-size" data-unit="rem">
+                        <input type="number" class="long" value="2.4" min="1" max="5" step="0.1" placeholder="2.4">
                     </div>
                 </div>
             </div>

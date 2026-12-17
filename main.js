@@ -95,15 +95,15 @@ const do_array_tooltip = true;
 //#endregion variable
 
 window.onload = async () => {
+    check_screen_ratio();
     if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
         const persisted = await navigator.storage.persist();
         // TODO: ask user to bookmark or PWA so chromium doesnt hate me
     }
-    tree = await fetch_tree();
-    render_portal();
 
     // load settings
     document.querySelectorAll(`.setting_item [data-option]`).forEach(n => {
+        /** @type {string} */
         const option = n.dataset.option;
         const key = `${key_setting_prefix}${option}`;
         const val = ls(key);
@@ -121,7 +121,7 @@ window.onload = async () => {
                 ls(key, n.querySelector(`input`).value);
             } else {
                 n.querySelector(`input`).value = val;
-                n.querySelector(`input`).dispatchEvent(new Event("input", {
+                n.querySelector(`input`).dispatchEvent(new Event(option.startsWith("css") ? "focusout" : "input", {
                     bubbles: true
                 }));
             }
@@ -133,9 +133,13 @@ window.onload = async () => {
     if (ls(`${key_setting_prefix}wallpaper_type`) === "image") {
         await update_wallpaper();
     }
+    
+    tree = await fetch_tree();
+    render_portal();
 }
 
 window.onresize = async () => {
+    check_screen_ratio();
     await render_portal();
     await check_wallpaper_video_playback();
 }
@@ -168,6 +172,12 @@ document.addEventListener("error", async (e) => {
 }, true);
 
 //#region utility
+
+function check_screen_ratio() {
+    const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
+    const vh = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0);
+    document.querySelector("html").classList.toggle("is_mobile", vw * 1.618033 < vh);
+}
 
 /**
  * fetch the url's favicon and return as blob
@@ -449,7 +459,7 @@ async function get_icon_by_uuid(uuid, fallback_name = undefined) {
 function clear_object_url() {
     using_object_url.forEach(url => URL.revokeObjectURL(url));
     using_object_url.clear();
-}
+} 
 
 /**
  * Update the controller's position to follow the actual node.
@@ -931,6 +941,20 @@ doc_on("input", `[data-option="portal_columns"] > input`, function(node) {
     const val = node.value;
     ls(`${key_setting_prefix}portal_columns`, val);
 })
+
+doc_on("focusout", `[data-option^="css_"] > input`, function(node) {
+    const dataset = node.closest(`[data-option]`).dataset;
+    const item = dataset.option.replace("css_", "");
+    const unit = dataset.unit || "";
+    const value = node.value;
+    if (!value) {
+        document.documentElement.style.removeProperty(`--${item}`);
+    } else {
+        document.documentElement.style.setProperty(`--${item}`, `${value}${unit}`, "important");
+        ls(`${key_setting_prefix}${dataset.option}`, value);
+    }
+    render_portal();
+});
 
 //#endregion setting
 
