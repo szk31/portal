@@ -458,6 +458,9 @@ function clear_object_url() {
 function update_manage_move_position(uuid) {
     if (!uuid) {
         uuid = document.querySelector("#manage_main").dataset.selected;
+        if (uuid === "root") {
+            return;
+        }
     }
     const controller = document.querySelector(`#manage_move_container`);
     const node_rect = document.querySelector(`#manage_main > [data-uuid="${uuid}"]`).getBoundingClientRect();
