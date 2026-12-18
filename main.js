@@ -629,8 +629,9 @@ async function update_wallpaper(type) {
         }
         case "video": {
             wallpaper_video_url = url;
+            const autoplay = ls(`${key_setting_prefix}wallpaper_opacity`) === "0" ? "" : "autoplay ";
             document.querySelector(`#wallpaper`).innerHTML = 
-            `<video autoplay loop muted playsinline>
+            `<video ${autoplay}loop muted playsinline>
                 <source src="${url}" type="video/mp4">
             </video>`;
             setTimeout(() => {
