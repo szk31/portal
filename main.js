@@ -844,6 +844,12 @@ doc_on("click", "a", async function(node, e) {
     }
 );
 
+doc_on("click", "#backdrop", function() {
+    render_portal();
+    document.querySelectorAll(`#backdrop, .popup`).forEach(n => n.classList.add("hidden"));
+    document.querySelector(`#profile_eximport_cancel`).click();
+});
+
 //#endregion portal
 
 //#region setting
@@ -1041,12 +1047,6 @@ function render_manager() {
     ]);
 }
 
-doc_on("click", "#backdrop", function() {
-    render_portal();
-    document.querySelectorAll(`#backdrop, .popup`).forEach(n => n.classList.add("hidden"));
-    document.querySelector(`#profile_eximport_cancel`).click();
-});
-
 /**
  * Add a new item to the current selected folder
  * @param {"branch" | "leaf"} type 
@@ -1205,7 +1205,14 @@ doc_on("click", `.tag_remove`, function(ele) {
     update_tag_list(uuid);
     commit_tree();
 });
-doc_on("click", `#editor_tags_control_exist:not(.disabled)`, _ => document.querySelector(`#etce_container`).classList.remove("hidden"));
+doc_on("click", `#editor_tags_control_exist:not(.disabled)`, function() {
+    document.querySelector(`#etce_container`).classList.remove("hidden");
+    // calc backdrop position
+    const backdrop = document.querySelector("#etce_container > .backdrop");
+    const container_rect = document.querySelector("#etce_container").getBoundingClientRect();
+    backdrop.style.top = `-${container_rect.top}px`;
+    backdrop.style.left = `-${container_rect.left}px`;
+});
 doc_on("click", `#etce_container > .backdrop`, _ => document.querySelector(`#etce_container`).classList.add("hidden"));
 doc_on("click", `.add_tag_item`, function(node) {
     // close menu

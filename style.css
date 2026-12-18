@@ -34,7 +34,7 @@ html, body {
 
 body {
     position: relative;
-    height: 100vh;
+    height: 100svh;
     overflow: hidden;
 }
 
@@ -90,7 +90,7 @@ textarea {
 }
 
 .inner_padding {
-    margin: var(--gap);
+    margin: var(--gap) 0;
 }
 
 /* #region utility */
@@ -154,6 +154,8 @@ textarea {
 
 /* #endregion utility */
 
+/* #region wallpaper */
+
 #wallpaper {
     position: absolute;
     width: 100vw;
@@ -190,6 +192,8 @@ textarea {
 #wallpaper > img[src=""] {
     display: none;
 }
+
+/* #endregion wallpaper */
 
 /* #region masonry*/
 
@@ -332,8 +336,8 @@ textarea {
     position: absolute;
     top: 0;
     left: 0;
-    height: 100vh;
-    width: 100vw;
+    height: 100%;
+    width: 100%;
     background: var(--block-back-colour);
 }
 
@@ -483,6 +487,19 @@ textarea {
 
     display: grid;
     grid-template-rows: auto auto 1fr;
+}
+
+.is_mobile:root #manage {
+    left: 50%;
+    right: 50%;
+    transform: translate(-50%, -50%);
+    width: 84%;
+}
+
+.is_mobile:root #manage:has(+ #editor:not(.hidden)) {
+    top: 7%;
+    height: 40%;
+    transform: translateX(-50%);
 }
 
 .popup > div:first-child {
@@ -645,9 +662,17 @@ textarea {
     outline: solid 4px var(--accent);
 }
 
+.is_mobile:root #editor {
+    left: 50%;
+    top: 53%;
+    width: 84%;
+    height: 36%;
+    transform: translateX(-50%);
+}
+
 .editor_component {
     display: grid;
-    grid-template-columns: 8rem auto;
+    grid-template-columns: 6rem auto;
     margin: 1.5em 0;
 }
 
@@ -772,16 +797,18 @@ textarea {
     cursor: pointer;
 }
 
+#editor_tags_editor_new {
+    width: 10rem;
+}
+
 #etce_container {
     position: relative;
 }
 
 #etce_container > .backdrop {
     position: absolute;
-    top: -100vw;
-    height: 300vw;
-    left: -100vw;
-    width: 300vw;
+    height: 100svh;
+    width: 100vw;
     background: var(--block-back-colour);
     z-index: 1;
 }
@@ -813,10 +840,6 @@ textarea {
 .add_tag_item:hover {
     background: color-mix(in srgb, currentColor 20%, var(--back-colour) 80%);
     cursor: pointer;
-}
-
-.is_mobile:root #etce_container {
-    position: unset;
 }
 
 /* #endregion tags */
