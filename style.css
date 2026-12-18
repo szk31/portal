@@ -161,6 +161,10 @@ textarea {
     transition: opacity 500ms ease;
 }
 
+#wallpaper.init {
+    transition-duration: 0s;
+}
+
 #wallpaper.portal_hidden {
     opacity: 100% !important;
 }
@@ -340,7 +344,7 @@ textarea {
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
-    width: 30rem;
+    width: 32rem;
     max-width: 84vw;
     height: 70vh;
     padding: 1.44rem;

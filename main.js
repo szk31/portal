@@ -92,6 +92,8 @@ let tree = [];
 // future configs
 const do_array_tooltip = true;
 
+let update_suspended = false;
+
 //#endregion variable
 
 window.onload = async () => {
@@ -102,6 +104,7 @@ window.onload = async () => {
     }
 
     // load settings
+    update_suspended = true;
     document.querySelectorAll(`.setting_item [data-option]`).forEach(n => {
         /** @type {string} */
         const option = n.dataset.option;
@@ -136,6 +139,8 @@ window.onload = async () => {
     
     tree = await fetch_tree();
     render_portal();
+    document.querySelectorAll(".init").forEach(_ => _.classList.remove("init"));
+    update_suspended = false;
 }
 
 window.onresize = async () => {
@@ -646,8 +651,9 @@ async function update_wallpaper(type) {
  * @returns {Promise<void>}
  */
 async function check_wallpaper_video_playback() {
+    /** @type {HTMLVideoElement]} */
     const video = document.querySelector(`#wallpaper > video`);
-    if (!video || document.hidden) {
+    if (!video || document.hidden || video.paused) {
         return;
     }
 
@@ -886,17 +892,14 @@ doc_on("click", `#setting_wallpaper_media_clear`, async function() {
     document.querySelector("#wallpaper").innerHTML = "";
 });
 
-doc_on("input", `[data-option="wallpaper_opacity"] > [type="number"]`, function(node) {
+doc_on("input", `[data-option="wallpaper_opacity"] > input`, function(node) {
     const val = node.value;
-    document.querySelector(`[data-option="wallpaper_opacity"] > [type="range"]`).value = val;
-    document.querySelector("#wallpaper").style.opacity = `${val}%`;
-    ls(`${key_setting_prefix}wallpaper_opacity`, val);
-});
-
-doc_on("input", `[data-option="wallpaper_opacity"] > [type="range"]`, function(node) {
-    const val = node.value;
-    document.querySelector(`[data-option="wallpaper_opacity"] > [type="number"]`).value = val;
-    document.querySelector("#wallpaper").style.opacity = `${val}%`;
+    // input doesnt bubble so this will not loop
+    document.querySelectorAll(`[data-option="wallpaper_opacity"] > input`).forEach(_ => _.value = val);
+    if (ls(`${key_setting_prefix}wallpaper_type`) === "video") {
+        document.querySelector(`video`)?.[val === "0" ? "pause" : "play"]();
+    }
+    document.querySelector(`#wallpaper`).style.opacity = `${val}%`;
     ls(`${key_setting_prefix}wallpaper_opacity`, val);
 });
 
@@ -953,7 +956,9 @@ doc_on("focusout", `[data-option^="css_"] > input`, function(node) {
         document.documentElement.style.setProperty(`--${item}`, `${value}${unit}`, "important");
         ls(`${key_setting_prefix}${dataset.option}`, value);
     }
-    render_portal();
+    if (!update_suspended) {
+        render_portal();
+    }
 });
 
 //#endregion setting
