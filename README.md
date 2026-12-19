@@ -59,7 +59,6 @@ Features that are not implemented yet.
 
 - Customisable CSS variables
 - Hide items with tag (per profile)
-- Mobile support
 
 ## Credits
 

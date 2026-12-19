@@ -248,7 +248,7 @@ textarea {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(var(--array-icon-size), 1fr));
     justify-items: center;
-    gap: 0 var(--gap);
+    gap: var(--inblock-gap) var(--gap);
 }
 
 .masonry_link[data-name] {

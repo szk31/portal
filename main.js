@@ -1328,6 +1328,7 @@ doc_on("click", `#editor_icon_upload`, async function() {
     const blob = await prompt_image_icon();
     if (blob) {
         await set(`${key_icon_prefix}${uuid}`, blob);
+        object_url.set(uuid, URL.createObjectURL(blob));
         render_editor();
     }
 })
