@@ -149,33 +149,6 @@ window.onresize = async () => {
     await check_wallpaper_video_playback();
 }
 
-let image_error_reload_flag = false;
-document.addEventListener("error", async (e) => {
-
-    if (e.target.tagName !== "IMG") {
-        return;
-    }
-
-    async function _reset() {
-        image_error_reload_flag = true;
-        await render_portal();
-        setTimeout(() => {
-            image_error_reload_flag = false;
-        }, 1);
-    }
-    // re-render if therers not already one going on
-    if (!image_error_reload_flag) {
-        await _reset();
-        return;
-    }
-    // fallback, check if the error still exist 200ms later
-    setTimeout(() => {
-        if (e.target.isConnected) {
-            _reset();
-        }
-    }, 200);
-}, true);
-
 //#region utility
 
 function check_screen_ratio() {
@@ -432,8 +405,8 @@ function delete_node(uuid) {
     return nodes.splice(index, 1).length === 1;
 }
 
-/** @type {Set<string>} */
-const using_object_url = new Set();
+/** @type {Map<string, string>} - Map<uuid, url> */
+const object_url = new Map()
 /**
  * Gets a uuid's icon as ready-to-use HTML string.
  * @param {leaf | tree} uuid 
@@ -451,20 +424,13 @@ async function get_icon_by_uuid(uuid, fallback_name = undefined) {
             return `<div class="icon _custom" style="--icon: var(--icon-default)"></div>`;
         }
     } else {
-        const url = URL.createObjectURL(blob);
-        const return_str = `<image class="icon" src="${url}"></image>`;
-        using_object_url.add(url);
+        if (!object_url.has(uuid)) {
+            object_url.set(uuid, URL.createObjectURL(blob));
+        }
+        const return_str = `<image class="icon" src="${object_url.get(uuid)}"></image>`;
         return return_str;
     }
 }
-
-/**
- * Revoke used image URLs after added to DOM
- */
-function clear_object_url() {
-    using_object_url.forEach(url => URL.revokeObjectURL(url));
-    using_object_url.clear();
-} 
 
 /**
  * Update the controller's position to follow the actual node.
@@ -597,7 +563,7 @@ async function blob_to_string(blob) {
     });
 }
 
-let wallpaper_video_url = null;
+let wallpaper_url = null;
 let check_wallpaper_interval;
 /**
  * @param {"image" | "video" | undefined} type 
@@ -614,26 +580,20 @@ async function update_wallpaper(type) {
         return;
     }
 
-    const url = URL.createObjectURL(blob);
-    if (wallpaper_video_url) {
-        URL.revokeObjectURL(wallpaper_video_url);
-        wallpaper_video_url = null;
-        clearInterval(check_wallpaper_interval);
-    }
+    URL.revokeObjectURL(wallpaper_url);
+    wallpaper_url = URL.createObjectURL(blob);
     switch (type) {
         case "image": {
-            document.querySelector(`#wallpaper`).innerHTML = `<img src="${url}">`;
-            using_object_url.add(url);
-            setTimeout(clear_object_url, 1000);
+            document.querySelector(`#wallpaper`).innerHTML = `<img src="${wallpaper_url}">`;
             break;
         }
         case "video": {
-            wallpaper_video_url = url;
             const autoplay = ls(`${key_setting_prefix}wallpaper_opacity`) === "0" ? "" : "autoplay ";
             document.querySelector(`#wallpaper`).innerHTML = 
             `<video ${autoplay}loop muted playsinline>
-                <source src="${url}" type="video/mp4">
+                <source src="${wallpaper_url}" type="video/mp4">
             </video>`;
+            clearInterval(check_wallpaper_interval);
             setTimeout(() => {
                 check_wallpaper_interval = setInterval(check_wallpaper_video_playback, 1000);
             }, 2000);
@@ -801,9 +761,6 @@ async function render_portal() {
     document.querySelector("#masonry").innerHTML = new_html;
 
     setTimeout(masonry("#masonry", columns), 10);
-
-    // revoke blob URLs
-    setTimeout(clear_object_url);
 }
 
 doc_on("click", "a", async function(node, e) {
@@ -1115,6 +1072,8 @@ doc_on("click", `#manage_move_container > :not(.disabled)`, function(node) {
 
 //#endregion manager
 
+//#region editor
+
 /**
  * @param {string?} uuid 
  * @returns 
@@ -1151,7 +1110,6 @@ async function render_editor(uuid = undefined) {
     } else { // type === "item"
         document.querySelector(`.editor_component[data-type="url"] > input`).value = node.url;
         document.querySelector(`#editor_icon_preview`).innerHTML = await get_icon_by_uuid(node.uuid);
-        setTimeout(clear_object_url);
     }
 }
 
@@ -1329,10 +1287,10 @@ doc_on("click", `#editor_icon_fetch`, async function() {
     try {
         const start = performance.now();
         const icon_blob = await url_to_blob(url.toString());
-        set(`${key_icon_prefix}${uuid}`, icon_blob);
+        await set(`${key_icon_prefix}${uuid}`, icon_blob);
+        object_url.delete(uuid);
         document.querySelector(`#editor_icon_preview`).innerHTML = await get_icon_by_uuid(node.uuid);
         console.log(`fetch finished, size: ${icon_blob.size}\ntime used: ${performance.now() - start} ms`);
-        setTimeout(clear_object_url);
     } catch (err) {
         console.warn(`icon fetch error:\n    uuid: ${uuid}\n     err: ${err}`);
         return;
@@ -1379,9 +1337,17 @@ doc_on("click", "#delete", function() {
         // select root so theres something selected and it hides the editor
         document.querySelector(`#manage_main > [data-uuid="root"]`).click();
         render_manager();
-        child_uuids.forEach(u => del(`${key_icon_prefix}${u}`));
+        child_uuids.forEach(u => {
+            del(`${key_icon_prefix}${u}`);
+            URL.revokeObjectURL(object_url.get(u));
+            object_url.delete(u);
+        });
     }
 });
+
+//#endregion editor
+
+//#region profile
 
 async function render_profile() {
     /** @type {tree[]} */
@@ -1650,3 +1616,5 @@ doc_on("click", `#profile_eximport_cancel`, function() {
     document.querySelectorAll(`.profile_iconless_button, #profile_eximport_icon`).forEach(n => n.classList.add("hidden"));
     render_profile();
 });
+
+//#endregion profile
