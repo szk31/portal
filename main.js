@@ -151,6 +151,7 @@ window.onresize = async () => {
 
 //#region utility
 
+/** Toggles the `is_mobile` class on root */
 function check_screen_ratio() {
     const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
     const vh = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0);
@@ -566,6 +567,8 @@ async function blob_to_string(blob) {
 let wallpaper_url = null;
 let check_wallpaper_interval;
 /**
+ * Update wallpaper to current setting.  
+ * If type is not provided, it will be read from localstorage.
  * @param {"image" | "video" | undefined} type 
  */
 async function update_wallpaper(type) {
@@ -832,9 +835,28 @@ doc_on("click", `[data-option] > .radio_option:not(.selected)`, function(node) {
             check_idle_state();
             break;
         }
+        case "_css_customise_enable": {
+            const enabled = value === "enabled";
+            document.querySelectorAll(`.setting_item:has([data-option^="css_"])`).forEach(n => n.classList.toggle("hidden", !enabled));
+            const html = document.querySelector("html");
+            html.classList.toggle("css_custom_disabled", !enabled);
+            if (enabled) {
+                update_custom_css();
+            } else {
+                html.removeAttribute("style");
+            }
+            render_portal();
+        }
     }
-
 });
+
+function update_custom_css() {
+    document.querySelectorAll(`[data-option^="css_"] > input`).forEach(n => {
+        n.dispatchEvent(new Event("focusout", {
+            bubbles: true
+        }));
+    })
+}
 
 doc_on("click", `#setting_wallpaper_media_choose`, async function() {
     /** @type {"image" | "video"} */
@@ -910,6 +932,10 @@ doc_on("input", `[data-option="portal_columns"] > input`, function(node) {
 })
 
 doc_on("focusout", `[data-option^="css_"] > input`, function(node) {
+    // checl if edit is enabled
+    if (ls(`${key_setting_prefix}_css_customise_enable`) === "disabled") {
+        return;
+    }
     const dataset = node.closest(`[data-option]`).dataset;
     const item = dataset.option.replace("css_", "");
     const unit = dataset.unit || "";
