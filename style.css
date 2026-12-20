@@ -1121,6 +1121,7 @@ textarea {
     
     background: currentColor;
     mask-position: center;
+    mask-size: cover;
 }
 
 #profile_export > .icon {
