@@ -36,6 +36,7 @@ body {
     position: relative;
     height: 100svh;
     overflow: hidden;
+    cursor: default;
 }
 
 body:has(.popup:not(.hidden)) {
@@ -72,6 +73,7 @@ textarea {
 * {
     -ms-overflow-style: none;
     scrollbar-width: none;
+    cursor: inherit;
 }
 
 .hidden {
@@ -972,9 +974,14 @@ textarea {
     margin-bottom: 0.4rem;
 }
 
-.profile_item._selected {
+.profile_item._using {
     background: linear-gradient(137deg, #AFAF1F1F 0%, #AF7F1F1F 50%, #5FAF7F1F 100%);
     outline: 1px solid var(--hover-mix);
+}
+
+.profile_item._selection:hover {
+    cursor: pointer;
+    outline: 2px solid var(--accent);
 }
 
 #profile_container > :last-child {
@@ -1002,7 +1009,7 @@ textarea {
     cursor: unset;
 }
 
-.profile_omni:not([data-action=""]):hover {
+.profile_omni[data-action="delete"]:hover {
     background: var(--accent);
 }
 
@@ -1020,8 +1027,21 @@ textarea {
     mask-image: var(--icon-checkbox_checked);
 }
 
+.profile_item > .profile_name {
+    padding: 0.4rem 0.6rem;
+}
+
+.profile_item > input.profile_name {
+    font: inherit;
+    box-sizing: border-box;
+    padding-block: 0;
+}
+
 .profile_icon {
     aspect-ratio: 1 / 1;
+}
+
+.profile_item:not(._selection) .profile_icon {
     cursor: pointer;
 }
 
@@ -1029,7 +1049,7 @@ textarea {
     border-radius: 0.4rem;
 }
 
-.profile_icon:has(.icon):hover {
+.profile_item:not(._selection) .profile_icon:has(.icon):hover {
     background: var(--hover-mix);
 }
 
@@ -1128,8 +1148,8 @@ textarea {
     align-items: center;
 }
 
-#profile_eximport_icon > .icon:hover {
-    background: var(--accent);
+#profile_eximport_icon:hover {
+    outline-color: var(--accent);
     cursor: pointer;
 }
 

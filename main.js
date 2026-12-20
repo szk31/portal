@@ -1376,7 +1376,7 @@ doc_on("click", "#delete", function() {
 
 //#region profile
 
-async function render_profile() {
+async function render_profile(as_input = true) {
     /** @type {tree[]} */
     const profiles = await get(key_tree);
     const using = await get(key_active_profile);
@@ -1385,10 +1385,11 @@ async function render_profile() {
         // check if this profile has a custom icon
         const icon = await get_icon_by_uuid(pf.uuid, pf.name);
         const is_using = using === pf.uuid;
+        const name = as_input ? `<input type="text" class="profile_name" value="${pf.name}" placeholder="Input profile name">` : `<div class="profile_name">${pf.name}</div>`;
         new_html += 
-            `<div class="profile_item${is_using ? " _selected" : ""}" data-uuid="${pf.uuid}">
-                <div class="profile_omni" data-action="${is_using ? "" : "delete"}"></div>
-                <input type="text" class="profile_name" value="${pf.name}" placeholder="Input profile name">
+            `<div class="profile_item${is_using ? " _using" : ""}${as_input ? "" : " _selection"}" data-uuid="${pf.uuid}">
+                <div class="profile_omni" data-action="${as_input ? (is_using ? "" : "delete") : "select"}"></div>
+                ${name}
                 <div class="profile_icon">${icon}</div>
             </div>`;
     }
@@ -1444,8 +1445,8 @@ doc_on("click", `.profile_omni[data-action="delete"]`, async function(node) {
     render_profile();
 });
 
-doc_on("click", `.profile_omni[data-action="select"]`, n => {
-    n.classList.toggle("selected");
+doc_on("click", `.profile_item._selection`, n => {
+    n.querySelector(`.profile_omni`).classList.toggle("selected");
     update_eximport_commit_button();
 });
 
@@ -1494,8 +1495,7 @@ doc_on("click", `#profile_export:not(.activated)`, function(node) {
     update_eximport_commit_button();
 
     // update list
-    document.querySelectorAll(`.profile_omni`).forEach(n => n.dataset.action = "select");
-    document.querySelectorAll(`.profile_name`).forEach(n => n.readOnly = "true");
+    render_profile(false);
 });
 
 doc_on("click", `#profile_import:not(.activated)`, function(node) {
@@ -1632,9 +1632,7 @@ doc_on("click", `#profile_eximport_json:not(.disabled)`, async function() {
     document.querySelector(`#profile_eximport_cancel`).click();
 });
 
-doc_on("click", `#profile_eximport_icon > .icon`, function(node) {
-    document.querySelector(`#profile_eximport_icon`).classList.toggle("selected");
-})
+doc_on("click", `#profile_eximport_icon`, n => n.classList.toggle("selected"));
 
 doc_on("click", `#profile_eximport_cancel`, function() {
     document.querySelector(`#profile_export > :last-child`).innerHTML = "Export";
