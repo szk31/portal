@@ -8,7 +8,12 @@
     --text-colour: #cfcfcf;
     --back-colour: #2f2f2f;
     --accent: #c74f1f;
-    --block-back-colour: #4f4f477f;
+    --block-back-solid-colour: #4f4f47;
+    --block-back-alpha: 127;
+    --block-back-colour: rgb(
+        from var(--block-back-solid-colour)
+        r g b / calc(var(--block-back-alpha) / 255)
+    );
     --warning: #df1f1f;
     --hover-mix: color-mix(in srgb, currentColor 20%, transparent 0%);
     --border-mix: color-mix(in srgb, currentColor 60%, transparent 0%);
@@ -50,6 +55,7 @@ input, textarea {
     background: var(--block-back-colour);
     color: inherit;
     font-size: inherit;
+    outline: 1px solid currentColor;
 }
 
 input:focus, textarea:focus {
@@ -64,6 +70,10 @@ textarea {
     resize: none;
     height: 3.6rem;
     font-family: inherit;
+}
+
+a {
+    cursor: pointer;
 }
 
 *::-webkit-scrollbar {
@@ -340,7 +350,7 @@ textarea {
     left: 0;
     height: 100%;
     width: 100%;
-    background: var(--block-back-colour);
+    background: color-mix(in srgb, var(--back-colour) 50%, transparent 0%);
 }
 
 /* #region setting */
@@ -425,10 +435,16 @@ textarea {
     cursor: pointer;
 }
 
-[data-option="wallpaper_opacity"] {
+[data-option]:has(input[type="range"]) {
     display: flex;
     align-items: center;
     gap: var(--gap);
+}
+
+[data-option]:has(input[type="range"]) > [type="range"] {
+    width: 12rem;
+    padding: 0;
+    outline: none;
 }
 
 [data-option]:has([type="number"]) {
@@ -441,12 +457,6 @@ textarea {
 
 [data-option] > [type="number"] {
     width: var(--width);
-}
-
-[data-option="wallpaper_opacity"] > [type="range"] {
-    width: 12rem;
-    padding: 0;
-    outline: none;
 }
 
 .setting_item > [data-option]:has(.setting_inline_note) {
@@ -468,6 +478,39 @@ textarea {
     top: 50%;
     transform: translateY(-50%);
     content: "(" attr(data-unit) ")";
+}
+
+.setting_colour {
+    --colour: attr(data-value type(<color>), transparent);
+}
+
+.setting_colour > input[type="color"] {
+    height: 100%;
+    width: 0px;
+    padding: 0 0 0 0.4rem;
+    opacity: 0;
+}
+
+.setting_colour_display {
+    aspect-ratio: 1 / 1;
+    width: 1.6rem;
+    margin: auto 0.4rem auto 0;
+    border-radius: 100vw;
+    cursor: pointer;
+
+    --colour: inherit;
+    background: var(--colour);
+    border: 1px solid var(--border-mix);
+    outline: 3px solid rgb(
+        from var(--colour)
+        calc(255 - r) calc(255 - g) calc(255 - b)
+    );
+}
+
+.setting_colour > input[type="text"] {
+    margin-left: 0.4rem;
+    width: 4.8rem;
+    font-family: monospace;
 }
 
 /* #endregion setting */
@@ -811,7 +854,7 @@ textarea {
     position: absolute;
     height: 100svh;
     width: 100vw;
-    background: var(--block-back-colour);
+    background: color-mix(in srgb, var(--back-colour) 50%, transparent 0%);
     z-index: 1;
 }
 

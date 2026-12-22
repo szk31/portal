@@ -110,23 +110,25 @@ window.onload = async () => {
         const option = n.dataset.option;
         const key = `${key_setting_prefix}${option}`;
         const val = ls(key);
-        const mode = val ? "store" : "read";
+        const source_of_truth = val ? "local_storage" : "html";
         if (n.querySelectorAll(`.radio_option`).length) {
             // is a radio option setting
-            if (mode === "read") {
+            if (source_of_truth === "html") {
                 ls(key, n.querySelector(`.radio_option.selected`).dataset.value);
             } else {
                 n.querySelector(`.radio_option[data-value="${val}"]`).click();
             }
         } else if (n.querySelectorAll(`input`).length) {
             // is an input typed setting
-            if (mode === "read") {
+            if (source_of_truth === "html") {
                 ls(key, n.querySelector(`input`).value);
             } else {
-                n.querySelector(`input`).value = val;
-                n.querySelector(`input`).dispatchEvent(new Event(option.startsWith("css") ? "focusout" : "input", {
-                    bubbles: true
-                }));
+                n.querySelectorAll(`input`).forEach(n => {
+                    n.value = val;
+                    n.dispatchEvent(new Event(option.startsWith("css") ? "focusout" : "input", {
+                        bubbles: true
+                    }));
+                });
             }
         } else {
             // doesnt have any, do nothing
@@ -838,24 +840,23 @@ doc_on("click", `[data-option] > .radio_option:not(.selected)`, function(node) {
         case "_css_customise_enable": {
             const enabled = value === "enabled";
             document.querySelectorAll(`.setting_item:has([data-option^="css_"])`).forEach(n => n.classList.toggle("hidden", !enabled));
+            if (update_suspended) {
+                break;
+            }
             const html = document.querySelector("html");
-            html.classList.toggle("css_custom_disabled", !enabled);
             if (enabled) {
                 update_custom_css();
             } else {
                 html.removeAttribute("style");
             }
             render_portal();
+            break;
         }
     }
 });
 
 function update_custom_css() {
-    document.querySelectorAll(`[data-option^="css_"] > input`).forEach(n => {
-        n.dispatchEvent(new Event("focusout", {
-            bubbles: true
-        }));
-    })
+    document.querySelectorAll(`[data-option^="css_"] > input`).forEach(commit_setting_css);
 }
 
 doc_on("click", `#setting_wallpaper_media_choose`, async function() {
@@ -878,15 +879,20 @@ doc_on("click", `#setting_wallpaper_media_clear`, async function() {
     document.querySelector("#wallpaper").innerHTML = "";
 });
 
-doc_on("input", `[data-option="wallpaper_opacity"] > input`, function(node) {
+doc_on("input", `[data-option]:has(input[type="range"]) > input`, function(node) {
+    const option = node.closest(`[data-option]`).dataset.option;
     const val = node.value;
     // input doesnt bubble so this will not loop
-    document.querySelectorAll(`[data-option="wallpaper_opacity"] > input`).forEach(_ => _.value = val);
+    document.querySelectorAll(`[data-option="${option}"] > input`).forEach(_ => _.value = val);
+    ls(`${key_setting_prefix}${option}`, val);
+});
+
+doc_on("input", `[data-option="wallpaper_opacity"] > input`, function(node) {
+    const val = node.value;
     if (ls(`${key_setting_prefix}wallpaper_type`) === "video") {
         document.querySelector(`video`)?.[val === "0" ? "pause" : "play"]();
     }
     document.querySelector(`#wallpaper`).style.opacity = `${val}%`;
-    ls(`${key_setting_prefix}wallpaper_opacity`, val);
 });
 
 const _wallpaper_hide_ui = {
@@ -929,10 +935,51 @@ document.addEventListener("mouseleave", () => {
 doc_on("input", `[data-option="portal_columns"] > input`, function(node) {
     const val = node.value;
     ls(`${key_setting_prefix}portal_columns`, val);
-})
+});
 
-doc_on("focusout", `[data-option^="css_"] > input`, function(node) {
-    // checl if edit is enabled
+doc_on("click", `.setting_colour_display`, function(node) {
+    node.closest(`.setting_colour`).querySelector(`input[type="color"]`)?.click();
+});
+
+/**
+ * @param {HTMLElement} container 
+ * @param {string} value 
+ */
+function update_setting_colour(container, value) {
+    container.querySelectorAll(`input`).forEach(n => n.value = value);
+    container.dataset.value = value;
+}
+
+doc_on("input", `.setting_colour > input[type="color"]`, function(node) {
+    update_setting_colour(node.closest(`.setting_colour`), node.value);
+    node.closest(`.setting_colour`).querySelector(`input[type="text"]`).dispatchEvent(new Event("focusout", {
+        bubbles: true
+    }));
+});
+
+doc_on("focusout", `.setting_colour > input[type="text"]`, function(node) {
+    const value = node.value;
+    const parent = node.closest(`.setting_colour`);
+    // check if valid colour
+    if (!/^#?[0-9a-f]{6}$/i.test(value.trim())) {
+        alert("Not a valid colour HEX.");
+        // revert value
+        node.value = parent.dataset.value;
+        return;
+    }
+    update_setting_colour(parent, node.value);
+    commit_setting_css(node);
+});
+
+doc_on("focusout", `:not(.setting_colour)[data-option^="css_"] > input:is([type="text"], [type="number"])`, commit_setting_css);
+doc_on("input", `:not(.setting_colour)[data-option^="css_"] > input[type="range"]`, commit_setting_css);
+
+/**
+ * @param {HTMLInputElement} node 
+ * @returns 
+ */
+function commit_setting_css(node) {
+    // check if edit is enabled
     if (ls(`${key_setting_prefix}_css_customise_enable`) === "disabled") {
         return;
     }
@@ -940,6 +987,7 @@ doc_on("focusout", `[data-option^="css_"] > input`, function(node) {
     const item = dataset.option.replace("css_", "");
     const unit = dataset.unit || "";
     const value = node.value;
+    console.log(item, value, unit);
     if (!value) {
         document.documentElement.style.removeProperty(`--${item}`);
     } else {
@@ -949,7 +997,7 @@ doc_on("focusout", `[data-option^="css_"] > input`, function(node) {
     if (!update_suspended) {
         render_portal();
     }
-});
+}
 
 //#endregion setting
 
