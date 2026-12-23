@@ -985,9 +985,8 @@ function commit_setting_css(node) {
     }
     const dataset = node.closest(`[data-option]`).dataset;
     const item = dataset.option.replace("css_", "");
-    const unit = dataset.unit || "";
     const value = node.value;
-    console.log(item, value, unit);
+    const unit = dataset.unit || "";
     if (!value) {
         document.documentElement.style.removeProperty(`--${item}`);
     } else {

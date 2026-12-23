@@ -281,6 +281,7 @@ a {
     border-radius: 0.4rem;
     font-size: 108%;
     font-weight: 700;
+    z-index: 1;
 }
 
 .masonry_link[data-uuid] > a:not(:has(.icon)) {
@@ -378,7 +379,7 @@ a {
 
 .setting_region {
     position: sticky;
-    top: 0;
+    top: -1px;
     background: var(--back-colour);
     font-size: 120%;
     padding: 0.6rem 0 0.2rem 1.2rem;
@@ -481,13 +482,15 @@ a {
 }
 
 .setting_colour {
+    position: relative;
     --colour: attr(data-value type(<color>), transparent);
 }
 
 .setting_colour > input[type="color"] {
-    height: 100%;
-    width: 0px;
-    padding: 0 0 0 0.4rem;
+    position: absolute;
+    top: -10%;
+    left: -0.8rem;
+    height: 120%;
     opacity: 0;
 }
 
