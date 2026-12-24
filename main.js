@@ -89,9 +89,6 @@ const _prototype = {
 /** @type {branch[]} */
 let tree = [];
 
-// future configs
-const do_array_tooltip = true;
-
 let update_suspended = false;
 
 //#endregion variable
@@ -700,6 +697,8 @@ async function render_portal() {
         // yes, magic number
         columns = Math.round((vw / vh) * 2.1);
     }
+
+    const do_array_tooltip = ls(`${key_setting_prefix}array_tooltip`) === "true";
 
     /**
      * @param {branch} node

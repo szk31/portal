@@ -319,11 +319,11 @@ a {
     border-radius: 0.2rem;
 }
 
-.masonry_link[data-name] > a {
+.masonry_list._array a {
     grid-template-columns: var(--array-icon-size);
 }
 
-.masonry_link[data-name] .icon {
+.masonry_list._array .icon {
     margin: calc(0.5 * var(--inblock-gap));
     height: calc(var(--array-icon-size) - var(--inblock-gap));
 }
