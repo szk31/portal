@@ -1114,6 +1114,7 @@ async function manager_add(type) {
     render_editor(node.uuid);
     render_manager();
     update_manage_move(node.uuid);
+    document.querySelector(`#manage_main > ._selected`).scrollIntoView(false);
 }
 
 doc_on("click", `#manager_add_folder:not(.disabled)`, () => manager_add("branch"));
