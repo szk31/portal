@@ -146,6 +146,7 @@ window.onresize = async () => {
     check_screen_ratio();
     await render_portal();
     await check_wallpaper_video_playback();
+    update_manage_move_position();
 }
 
 //#region utility

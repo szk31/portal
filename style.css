@@ -545,8 +545,8 @@ a {
 }
 
 .is_mobile:root #manage:has(+ #editor:not(.hidden)) {
-    top: 7%;
     height: 40%;
+    top: 1%;
     transform: translateX(-50%);
 }
 
@@ -712,9 +712,10 @@ a {
 
 .is_mobile:root #editor {
     left: 50%;
-    top: 53%;
+    top: 50%;
+    bottom: 1%;
+    height: unset;
     width: 84%;
-    height: 36%;
     transform: translateX(-50%);
 }
 
