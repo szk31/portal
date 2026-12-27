@@ -1081,7 +1081,7 @@ function render_manager() {
  * Add a new item to the current selected folder
  * @param {"branch" | "leaf"} type 
  */
-function manager_add(type) {
+async function manager_add(type) {
     /** @type {string} 
      * @description the UUID of the selected item/folder */
     const current_selected_uuid = document.querySelector("#manage_main").dataset.selected;
@@ -1106,6 +1106,7 @@ function manager_add(type) {
             selected_ref.display = "list";
         }
     }
+    await commit_tree();
 
     // move focus to the newly added node
     // TODO: make this behind a setting
