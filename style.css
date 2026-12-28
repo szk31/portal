@@ -469,6 +469,10 @@ a {
     padding-left: 0.6rem;
 }
 
+.setting_note {
+    margin: 0.6rem 0;
+}
+
 [data-unit] {
     position: relative;
 }
@@ -515,6 +519,52 @@ a {
     width: 4.8rem;
     font-family: monospace;
 }
+
+#setting_tag_list {
+    grid-area: 3 / 1 / 4 / 3;
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    margin: 0.4rem 0;
+    padding: 0 calc(2.5 * var(--gap));
+}
+
+.setting_tag_item {
+    display: grid;
+    grid-template-columns: 2rem 1fr;
+    height: 2rem;
+    border-radius: 100vw;
+    outline: 2px solid currentColor;
+    cursor: pointer;
+    user-select: none;
+}
+
+.setting_tag_item._selected {
+    outline: 4px solid var(--accent);
+    outline-offset: -1px;
+}
+
+.setting_tag_item > .icon {
+    margin: auto 0 auto 0.6rem;
+    aspect-ratio: 1 / 1;
+    background: currentColor;
+
+    mask-mode: alpha;
+    mask-position: center;
+    mask-size: cover;
+    mask-repeat: no-repeat;
+    mask-image: var(--icon-checkbox);
+}
+
+.setting_tag_item._selected > .icon {
+    mask-image: var(--icon-checkbox_checked);
+    background: var(--accent);
+}
+
+.setting_tag_item > :last-child {
+    margin: auto 0.6rem;
+}
+
 
 /* #endregion setting */
 

@@ -138,6 +138,7 @@ window.onload = async () => {
     
     tree = await fetch_tree();
     render_portal();
+    update_setting_tag_list();
     document.querySelectorAll(".init").forEach(_ => _.classList.remove("init"));
     update_suspended = false;
 }
@@ -222,7 +223,7 @@ async function fetch_tree(uuid = undefined) {
     const all_trees = await get(key_tree) ?? [];
     if (!uuid) {
         // get idb key if param is not available
-        uuid = await get(key_active_profile) ?? crypto.randomUUID();;
+        uuid = await get(key_active_profile) ?? crypto.randomUUID();
     }
     const output = all_trees.find(t => t.uuid === uuid);
     if (!output) {
@@ -696,10 +697,25 @@ async function render_portal() {
         const vw = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0);
         const vh = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0);
         // yes, magic number
-        columns = Math.round((vw / vh) * 2.1);
+        columns = Math.max(1, Math.round((vw / vh) * 2.1));
     }
 
     const do_array_tooltip = ls(`${key_setting_prefix}array_tooltip`) === "true";
+
+    const _uuid = await get(key_active_profile);
+    const hidden_tags = new Set(profiles.find(t => t.uuid === _uuid).hidden_tag);
+    const showing_tags = new Set(get_all_tags().filter(t => !hidden_tags.has(t)));
+    const hide_tag_setting = ls(`${key_setting_prefix}tag_hiding`);
+    /**
+     * @param {branch | leaf} node 
+     * @returns {boolean}
+     */
+    function should_display(node) {
+        return (hide_tag_setting === "false"
+         || (node?.tag?.length ?? 0) === 0
+         || hide_tag_setting === "maybe" && node.tag.some(t => showing_tags.has(t))
+         || hide_tag_setting === "true" && !node.tag.some(t => hidden_tags.has(t)));
+    }
 
     /**
      * @param {branch} node
@@ -708,6 +724,9 @@ async function render_portal() {
      * @returns {Promise<string>}
      */
     async function drill_branch(node, remain_depth, cur_depth = 0) {
+        if (!should_display(node)) {
+            return "";
+        }
         const use_list = node.display === "list";
         let _new_html = 
         `<div class="masonry_block" style="--remain-depth: ${remain_depth}; --cur-depth: ${cur_depth};">
@@ -735,6 +754,9 @@ async function render_portal() {
      * @returns {Promise<string>}
      */
     async function drill_leaf(node, show_name) {
+        if (!should_display(node)) {
+            return "";
+        }
         /** @type {string} */
         let icon_html;
         const is_profile = node.url === "::change_profile";
@@ -801,6 +823,7 @@ doc_on("click", "a", async function(node, e) {
                 await set(key_active_profile, new_profile_uuid);
                 tree = await fetch_tree(new_profile_uuid);
                 render_portal();
+                await update_setting_tag_list();
             }
         }
     }
@@ -825,6 +848,10 @@ doc_on("click", `[data-option] > .radio_option:not(.selected)`, function(node) {
     ls(`${key_setting_prefix}${option}`, value);
 
     switch(option) {
+        case "tag_hiding": {
+            document.querySelectorAll(`.setting_tag_detail`).forEach(n => n.classList.toggle(`hidden`, value === "false"));
+            break;
+        }
         case "wallpaper_type": {
             update_wallpaper(value);
             break;
@@ -997,6 +1024,51 @@ function commit_setting_css(node) {
         render_portal();
     }
 }
+
+async function update_setting_tag_list() {
+    /** @type {tree[]} */
+    const all_trees = await get(key_tree);
+    /** @type {string} */
+    const uuid = await get(key_active_profile);
+
+    const hidden_tags = new Set(all_trees.find(t => t.uuid === uuid).hidden_tag);
+    const all_tags = get_all_tags();
+    
+    let new_html = "";
+    for (const tag of all_tags) {
+        new_html += 
+        `<div class="setting_tag_item${hidden_tags.has(tag) ? "" : " _selected"}" data-value="${tag}">` +
+            `<div class="icon"></div>` +
+            `<div>${tag}</div>` +
+        `</div>`;
+    }
+    document.querySelector(`#setting_tag_list`).innerHTML = new_html;
+}
+
+/**
+ * @param {string} tag 
+ * @param {boolean?} flag 
+ */
+async function toggle_tag_list(tag, flag = null) {
+    /** @type {tree[]} */
+    const all_trees = await get(key_tree);
+    /** @type {string} */
+    const uuid = await get(key_active_profile);
+
+    const hidden_tags = new Set(all_trees.find(t => t.uuid === uuid).hidden_tag);
+    if ((typeof flag === "boolean" && !flag) || hidden_tags.has(tag)) {
+        hidden_tags.delete(tag);
+    } else {
+        hidden_tags.add(tag);
+    }
+    all_trees.find(t => t.uuid === uuid).hidden_tag = [...hidden_tags];
+    await set(key_tree, all_trees);
+}
+
+doc_on("click", `.setting_tag_item`, function(node) {
+    node.classList.toggle("_selected");
+    toggle_tag_list(node.dataset.value, !node.classList.contains("_selected"));
+});
 
 //#endregion setting
 
@@ -1237,6 +1309,13 @@ doc_on("click", `.tag_remove`, function(ele) {
     node.tag = node.tag.filter(t => t !== tag);
     update_tag_list(uuid);
     commit_tree();
+    update_setting_tag_list();
+
+    // check if any other nodes has the tag
+    const still_exists = new Set(...get_all_tags()).has(tag);
+    if (!still_exists) {
+        toggle_tag_list(tag, false);
+    }
 });
 doc_on("click", `#editor_tags_control_exist:not(.disabled)`, function() {
     document.querySelector(`#etce_container`).classList.remove("hidden");
@@ -1256,6 +1335,7 @@ doc_on("click", `.add_tag_item`, function(node) {
     // update display
     update_tag_list(uuid);
     commit_tree();
+    update_setting_tag_list();
 });
 
 document.addEventListener("keydown", 
@@ -1334,6 +1414,7 @@ doc_on("focusout", `#editor_tags_editor_new:not(.disabled)`,
                 node.tag = node.tag.filter(t => t !== new_item_tag);
                 commit_tree();  
                 update_tag_list(uuid);
+                update_setting_tag_list();
             }
         }
     }
