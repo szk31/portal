@@ -1302,13 +1302,13 @@ function update_tag_list(uuid = undefined) {
     document.querySelector(`#etce_ddl`).innerHTML = new_html;
 }
 
-doc_on("click", `.tag_remove`, function(ele) {
+doc_on("click", `.tag_remove`, async function(ele) {
     const tag = ele.dataset.value;
     const uuid = document.querySelector("#manage_main").dataset.selected;
     const node = get_node_by_uuid(uuid);
     node.tag = node.tag.filter(t => t !== tag);
     update_tag_list(uuid);
-    commit_tree();
+    await commit_tree();
     update_setting_tag_list();
 
     // check if any other nodes has the tag

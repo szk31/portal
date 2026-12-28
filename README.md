@@ -57,7 +57,7 @@ During import, icons are restored automatically when included in the imported fi
 
 Features that are not implemented yet.
 
-- Customisable CSS variables
+- (Nothing on this list, for now)
 
 ## Credits
 
