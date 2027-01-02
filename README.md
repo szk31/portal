@@ -57,7 +57,10 @@ During import, icons are restored automatically when included in the imported fi
 
 Features that are not implemented yet.
 
-- (Nothing on this list, for now)
+- (Editor) Cut and move nodes
+- (Portal) Keyboard control
+- (Setting) Custom font file
+- (Editor) Support get icon from clipboard link
 
 ## Credits
 
